@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HouseHeroes</title>
+<style>
+:root{
+  --ink:#221d19; --panel:#2e2722; --panel-2:#37302a; --line:#473c33;
+  --text:#ece3d6; --muted:#a2958a; --gold:#e0aa3e; --orange:#c8763a; --red:#b4553f;
+  --green:#5f8f4e; --parchment:#efe9dd; --frame:#9a8d7c; --frame-dark:#6b5f52;
+  --banner-1:#6d5848; --banner-2:#48382c;
+  --font-display:'Oswald','Fira Sans Condensed','Arial Narrow',Impact,sans-serif;
+  --font-ui:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:radial-gradient(1200px 600px at 15% -10%, #3b322b 0%, transparent 60%), var(--ink);
+  color:var(--text); font-family:var(--font-ui); font-size:15px; padding-bottom:40px;
+}
+button,input,select{font:inherit;color:inherit}
+
+/* Kopf */
+header{
+  display:flex;flex-wrap:wrap;gap:16px;align-items:center;
+  padding:16px 22px;border-bottom:1px solid var(--line);
+  background:linear-gradient(#332b25,#2a2320);
+}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand h1{
+  font-family:var(--font-display);font-size:24px;letter-spacing:.06em;
+  text-transform:uppercase;margin:0;color:var(--gold);
+}
+.brand span{color:var(--muted);letter-spacing:.04em}
+
+/* Helden-Statusleiste */
+.hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.hero .avatar{
+  width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  font-size:26px;background:var(--panel-2);border:2px solid var(--frame-dark);
+}
+.hero .who{display:flex;flex-direction:column;gap:2px}
+.hero .who .name{font-family:var(--font-display);font-size:17px;letter-spacing:.03em}
+.hero .who .lvl{font-size:12px;color:var(--muted)}
+.stat{display:flex;align-items:center;gap:7px;font-family:var(--font-display);
+  font-size:18px;letter-spacing:.03em}
+.stat .icon{font-size:19px}
+.stat.coins{color:var(--gold)}
+.stat.xp{color:#9fc6e8}
+
+/* Fortschritt */
+.progresswrap{padding:14px 22px 0}
+.progress{
+  height:16px;border-radius:9px;background:#241f1b;border:1px solid var(--line);
+  overflow:hidden;position:relative;
+}
+.progress .fill{height:100%;width:0;background:linear-gradient(90deg,#7fae62,#5f8f4e);transition:width .4s}
+.progress .label{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-size:11px;letter-spacing:.04em;color:#e9e2d6;text-shadow:0 1px 2px rgba(0,0,0,.6)
+}
+
+/* Layout */
+main{max-width:900px;margin:0 auto;padding:22px}
+.section-label{
+  font-family:var(--font-display);text-transform:uppercase;letter-spacing:.12em;
+  font-size:12px;color:var(--muted);margin:26px 0 12px;display:flex;align-items:center;gap:10px;
+}
+.section-label::after{content:"";flex:1;height:1px;background:var(--line)}
+.section-label:first-child{margin-top:6px}
+
+/* Aufgaben */
+.tasks{display:grid;gap:10px}
+.task{
+  display:flex;align-items:center;gap:14px;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px;transition:.15s;
+}
+.task:hover{border-color:#5c4f43;background:#332b25}
+.task .emoji{font-size:26px;width:34px;text-align:center;flex:none}
+.task .info{flex:1;min-width:0}
+.task .info .t{font-family:var(--font-display);font-size:17px;letter-spacing:.02em}
+.task .info .rew{font-size:12.5px;color:var(--muted);margin-top:2px}
+.task .info .rew b{color:var(--gold)}
+.task .info .rew i{color:#9fc6e8;font-style:normal}
+.done-btn{
+  border:2px solid #4d6a3e;background:linear-gradient(var(--green),#4d6a3e);
+  color:#f0f7ea;font-weight:600;border-radius:9px;padding:9px 16px;cursor:pointer;
+  white-space:nowrap;box-shadow:0 3px 0 #3c552f;transition:.1s;
+}
+.done-btn:hover{filter:brightness(1.08)}
+.done-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #3c552f}
+.del-btn{
+  border:1px solid var(--line);background:transparent;color:var(--muted);
+  border-radius:8px;padding:8px 10px;cursor:pointer;transition:.15s;flex:none;
+}
+.del-btn:hover{border-color:var(--red);color:#ffd9d0;background:#4a2b25}
+
+/* Neue Aufgabe */
+.newtask{
+  display:grid;grid-template-columns:52px 1fr 90px 90px auto;gap:8px;align-items:center;
+  background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;
+}
+.newtask input{
+  width:100%;background:#241f1b;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+}
+.newtask input:focus{outline:none;border-color:var(--gold);background:#2a241f}
+.newtask .add{
+  border:1px solid #8a4a22;background:linear-gradient(var(--orange),#a4592a);
+  color:#fff5e4;font-weight:600;border-radius:8px;padding:9px 16px;cursor:pointer;white-space:nowrap;
+}
+.newtask .add:hover{filter:brightness(1.08)}
+.hint{font-size:11.5px;color:#8b7f73;margin-top:8px}
+
+.footer-actions{display:flex;gap:10px;justify-content:center;margin-top:30px;flex-wrap:wrap}
+.btn{
+  border:1px solid var(--line);background:var(--panel-2);border-radius:8px;
+  padding:9px 15px;cursor:pointer;transition:.15s;
+}
+.btn:hover{background:#40372f;border-color:#5c4f43}
+.btn.danger:hover{background:#4a2b25;border-color:var(--red);color:#ffd9d0}
+
+.empty{color:var(--muted);font-style:italic;text-align:center;padding:20px}
+
+/* Level-Up Feier */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;
+  background:var(--gold);color:#2b220f;font-weight:700;padding:12px 22px;border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);transition:.3s;pointer-events:none;z-index:50;
+  font-family:var(--font-display);letter-spacing:.03em;font-size:16px;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:620px){
+  .newtask{grid-template-columns:44px 1fr;grid-auto-rows:auto}
+  .newtask .add{grid-column:1 / -1}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>HouseHeroes</h1>
+    <span>Held deines Zuhauses</span>
+  </div>
+  <div class="hero">
+    <div class="avatar" id="avatar">🦸</div>
+    <div class="who">
+      <div class="name" id="heroName" title="Klicken zum Umbenennen" style="cursor:pointer">Held</div>
+      <div class="lvl"><span id="lvl">Level 1</span></div>
+    </div>
+    <div class="stat xp"><span class="icon">✨</span><span id="xp">0</span> XP</div>
+    <div class="stat coins"><span class="icon">🪙</span><span id="coins">0</span></div>
+  </div>
+</header>
+
+<div class="progresswrap">
+  <div class="progress">
+    <div class="fill" id="fill"></div>
+    <div class="label" id="progressLabel"></div>
+  </div>
+</div>
+
+<main>
+  <div class="section-label">Aufgaben</div>
+  <div class="tasks" id="tasks"></div>
+
+  <div class="section-label">Neue Aufgabe</div>
+  <div class="newtask">
+    <input id="nEmoji" maxlength="2" placeholder="🧹" title="Emoji" value="🧹">
+    <input id="nTitle" placeholder="Was ist zu tun?">
+    <input id="nXp" type="number" min="1" value="10" title="Erfahrung">
+    <input id="nCoins" type="number" min="0" value="5" title="Münzen">
+    <button class="add" id="btnAdd">Hinzufügen</button>
+  </div>
+  <div class="hint">Tipp: XP bringen dich im Level voran, Münzen sammelst du nebenbei an.</div>
+
+  <div class="footer-actions">
+    <button class="btn" id="btnDefaults">Standard-Aufgaben laden</button>
+    <button class="btn danger" id="btnReset">Alles zurücksetzen</button>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= HouseHeroes – Spiel-Logik ================= */
+const $ = s => document.querySelector(s);
+const SAVE_KEY = 'househeroes:v1';
+
+const DEFAULT_TASKS = [
+  { id: uid(), emoji:'🧹', title:'Boden fegen',        xp:10, coins:5 },
+  { id: uid(), emoji:'🍽️', title:'Geschirr spülen',    xp:15, coins:8 },
+  { id: uid(), emoji:'🗑️', title:'Müll rausbringen',   xp:8,  coins:4 },
+  { id: uid(), emoji:'🛏️', title:'Bett machen',        xp:6,  coins:3 },
+  { id: uid(), emoji:'🧺', title:'Wäsche waschen',      xp:18, coins:10 },
+  { id: uid(), emoji:'🪟', title:'Fenster putzen',      xp:20, coins:12 },
+];
+
+/* Erfahrung, die für das NÄCHSTE Level (ab dem aktuellen) nötig ist. */
+function xpForLevel(level){ return 50 + (level - 1) * 30; }
+
+let state = load() || {
+  name: 'Held', level: 1, xp: 0, coins: 0,
+  tasks: DEFAULT_TASKS.map(t => ({...t})),
+};
+
+function uid(){ return Math.random().toString(36).slice(2, 9); }
+function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(e){} }
+function load(){ try{ const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.tasks ? d : null; }catch(e){ return null; } }
+
+/* ---------- Zeichnen ---------- */
+function render(){
+  $('#heroName').textContent = state.name;
+  $('#lvl').textContent = 'Level ' + state.level;
+  $('#xp').textContent = state.xp;
+  $('#coins').textContent = state.coins;
+
+  const need = xpForLevel(state.level);
+  const pct = Math.min(100, Math.round(state.xp / need * 100));
+  $('#fill').style.width = pct + '%';
+  $('#progressLabel').textContent = state.xp + ' / ' + need + ' XP bis Level ' + (state.level + 1);
+
+  const box = $('#tasks');
+  box.innerHTML = '';
+  if(!state.tasks.length){
+    box.innerHTML = '<div class="empty">Keine Aufgaben. Lege unten eine neue an oder lade die Standard-Aufgaben.</div>';
+    return;
+  }
+  state.tasks.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'task';
+    row.innerHTML =
+      '<div class="emoji"></div>' +
+      '<div class="info"><div class="t"></div>' +
+        '<div class="rew">Belohnung: <i>+' + t.xp + ' XP</i> · <b>+' + t.coins + ' 🪙</b></div></div>' +
+      '<button class="done-btn">Erledigt</button>' +
+      '<button class="del-btn" title="Aufgabe entfernen">✕</button>';
+    row.querySelector('.emoji').textContent = t.emoji || '•';
+    row.querySelector('.t').textContent = t.title;
+    row.querySelector('.done-btn').onclick = () => complete(t);
+    row.querySelector('.del-btn').onclick = () => removeTask(t.id);
+    box.appendChild(row);
+  });
+}
+
+/* ---------- Aktionen ---------- */
+function complete(t){
+  state.coins += t.coins;
+  state.xp += t.xp;
+  let leveled = false;
+  while(state.xp >= xpForLevel(state.level)){
+    state.xp -= xpForLevel(state.level);
+    state.level++;
+    leveled = true;
+  }
+  save(); render();
+  if(leveled) toast('🎉 Level ' + state.level + ' erreicht!');
+  else toast('+' + t.xp + ' XP · +' + t.coins + ' 🪙');
+}
+
+function removeTask(id){
+  state.tasks = state.tasks.filter(t => t.id !== id);
+  save(); render();
+}
+
+function addTask(){
+  const title = $('#nTitle').value.trim();
+  if(!title){ $('#nTitle').focus(); return; }
+  state.tasks.push({
+    id: uid(),
+    emoji: $('#nEmoji').value.trim() || '•',
+    title,
+    xp: Math.max(1, parseInt($('#nXp').value) || 1),
+    coins: Math.max(0, parseInt($('#nCoins').value) || 0),
+  });
+  $('#nTitle').value = '';
+  $('#nEmoji').value = '🧹';
+  $('#nXp').value = 10;
+  $('#nCoins').value = 5;
+  save(); render();
+  $('#nTitle').focus();
+}
+
+/* ---------- Bedienung ---------- */
+$('#btnAdd').onclick = addTask;
+$('#nTitle').addEventListener('keydown', e => { if(e.key === 'Enter') addTask(); });
+
+$('#heroName').onclick = () => {
+  const name = prompt('Wie heißt dein Held?', state.name);
+  if(name && name.trim()){ state.name = name.trim().slice(0, 24); save(); render(); }
+};
+
+$('#btnDefaults').onclick = () => {
+  const existing = new Set(state.tasks.map(t => t.title.toLowerCase()));
+  DEFAULT_TASKS.forEach(t => {
+    if(!existing.has(t.title.toLowerCase())) state.tasks.push({...t, id: uid()});
+  });
+  save(); render(); toast('Standard-Aufgaben geladen');
+};
+
+$('#btnReset').onclick = () => {
+  if(!confirm('Wirklich alles zurücksetzen? Fortschritt und Aufgaben gehen verloren.')) return;
+  state = { name:'Held', level:1, xp:0, coins:0, tasks: DEFAULT_TASKS.map(t => ({...t, id: uid()})) };
+  save(); render();
+};
+
+/* ---------- Hinweis-Einblendung ---------- */
+let toastTimer = null;
+function toast(msg){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+render();
+</script>
+</body>
+</html>
