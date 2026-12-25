@@ -58,9 +58,14 @@ Sie zeigt genau diese Oberfläche und ergänzt Bluetooth, Zuckerwert und Uhr üb
 
 ## Maskottchen und Farbwelten
 
-`js/monster.js` zeichnet den Hieper als SVG in den Stimmungen `angry`, `dizzy`, `sleep`
-und `happy`. Nach Änderungen `node tools/export-art.mjs` ausführen (braucht Playwright),
+`js/monster.js` zeichnet den Hieper als SVG in den Stimmungen `angry`, `dizzy`, `sleep`,
+`happy`, `laugh`, `love`, `ouch`, `wow` und `yawn`. Nach Änderungen `node tools/export-art.mjs` ausführen (braucht Playwright),
 das erneuert App-Symbole und die Bilder der Uhr.
+
+`js/mascot.js` bewegt ihn: Jedes Teil hängt an einer gedämpften Feder, dazu kommen Blick,
+Blinzeln und Einfälle ohne Zutun. `zone()` ordnet Berührungen einer Stelle zu, `REACTIONS`
+legt Stimmung und Sätze fest. Bei reduzierter Bewegung wechselt nur das Gesicht. Während
+der Zuckerprüfung bleibt er absichtlich ruhig.
 
 Die Farbwelten stehen in `app.css` als `[data-look=...]`, jeweils hell und dunkel. Neue
 Welten auch in `LOOKS` (`js/core.js`) und in `Looks` der Uhr (`Screens.kt`) eintragen.

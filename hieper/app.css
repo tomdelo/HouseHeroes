@@ -60,13 +60,19 @@ section{display:grid;gap:12px}
 .monster .puff{fill:var(--puff)}.monster .core{fill:var(--core)}.monster .iris{fill:var(--iris)}.monster .ember{fill:var(--ember)}
 .monster .white,.monster .spark{fill:#fff}.monster .white{stroke:#2b1230;stroke-width:2.5}.monster .ink{fill:#2b1230}.monster .tongue{fill:#ff6f91}.monster .blush{fill:#ff8fb0;opacity:.5}
 .monster .lid{fill:var(--smoke)}
+.monster .sf{stop-color:var(--field)}.monster .bounce{fill:var(--bounce)}.monster .ring{fill:none;stroke:#c2410c;stroke-width:1.4;opacity:.55}.monster .shadow{fill:#2b1230;opacity:.1}.monster .pom{stroke:#cbb9da;stroke-width:1.5}
+.monster .heart{fill:#ff3d7f;stroke:#2b1230;stroke-width:1.2}.monster .drop{fill:#8fdcff;stroke:#2b1230;stroke-width:1.5}.monster .freckle{fill:#b98aa8}
+.monster .cloth{fill:var(--won);stroke:#2b1230;stroke-width:2.5;stroke-linejoin:round}.monster .fur{fill:none;stroke:#fff;stroke-width:11;stroke-linecap:round}
+.monster .star{fill:#ffd23f;stroke:#2b1230;stroke-width:1.5;stroke-linejoin:round}.monster .smokering{fill:none;stroke:var(--smoke);stroke-width:4}
 .monster :is(.brow,.mouth,.lash,.crease,.shine,.wisps path,.swirl path,.zzz path,.bubble path){fill:none;stroke:#2b1230;stroke-linecap:round;stroke-linejoin:round}
 .monster .brow{stroke-width:8}.monster .brow.thin{stroke-width:5}.monster .mouth,.monster .swirl path{stroke-width:5}.monster .lash{stroke-width:3.5}
-.monster .coal{fill:#ffb52e;stroke:#ff5a1f;stroke-width:2}.monster path.crease{stroke:var(--smoke3);stroke-width:3}.monster path.shine{stroke:#fff;stroke-width:7}
+.monster .coal{fill:#ffb52e;stroke:#ff5a1f;stroke-width:2}.monster path.stripe{fill:none;stroke:var(--act);stroke-width:4;stroke-linecap:round}.monster path.hatch{fill:none;stroke:#e0607f;stroke-width:1.6;stroke-linecap:round;opacity:.7}.monster path.gap{stroke:#2b1230;stroke-width:1.6}
+.monster path.crease{stroke:var(--smoke3);stroke-width:3}.monster path.shine{stroke:#fff;stroke-width:7}
 .monster .wisps path{stroke:var(--smoke);stroke-width:8}.monster .wisps path.rim{stroke:var(--smoke2);stroke-width:12}
 .monster .stars{fill:#ffd23f;stroke:#2b1230;stroke-width:2;stroke-linejoin:round}.monster .zzz path{stroke:currentColor;stroke-width:4}
 .monster .bubble{fill:#dff4ff99;stroke:#8fb9d6;stroke-width:1.5}.monster .bubble path.shine,.monster .bubble path{stroke:#fff;stroke-width:3}
 .monster :is(.breath,.feet){transform-origin:100px 190px}.monster .wisps{transform-origin:100px 60px}.monster .wave{transform-origin:160px 110px}
+.monster.live :is(.breath,.wisps,.look,.wave){animation:none!important;transform-origin:0 0}
 .monster .look{transform-origin:100px 106px}.monster .bubble{transform-origin:106px 137px}.monster .stars{transform-origin:100px 60px}
 @media(prefers-reduced-motion:no-preference){.monster .breath{animation:breath 3.2s ease-in-out infinite}.monster .wisps{animation:sway 4s ease-in-out infinite}
 .monster .ember{animation:glow 1.8s ease-in-out infinite}.monster .motes{animation:drift 5s ease-in-out infinite}.monster .look{animation:blink 4.6s infinite}
@@ -74,8 +80,6 @@ section{display:grid;gap:12px}
 .monster.sleep .breath{animation-duration:4.4s}.monster.angry .breath{animation-duration:2.2s}}
 @keyframes breath{50%{transform:scale(1.025,.97)}}@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}@keyframes glow{50%{opacity:.55}}
 @keyframes drift{50%{transform:translateY(-7px)}}@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes wave{to{transform:rotate(-16deg)}}@keyframes bubble{50%{transform:scale(.55)}}
-.hit .monster{animation:hit .25s}
-@keyframes hit{30%{transform:translateX(-10px) rotate(-4deg)}70%{transform:translateX(9px) rotate(3deg)}}
 
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .trio b{display:block;font-size:clamp(20px,6.4vw,30px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
@@ -94,6 +98,11 @@ section{display:grid;gap:12px}
 .badges .done{background:var(--field);color:var(--on-field)}.badges .done small{color:inherit}
 .badges small{display:block;line-height:1.35}
 .note{background:var(--card);border-radius:16px;padding:16px;display:grid;gap:8px}
+
+/* Der Hieper zum Anfassen */
+.stage:has(.live){touch-action:none;user-select:none;-webkit-user-select:none}.pet{cursor:grab}.pet:active{cursor:grabbing}
+.hero .say{position:absolute;z-index:2;left:auto;right:0;top:-2px;width:auto;max-width:min(42%,190px);margin:0;background:#fff;color:#2b1230;font-size:15px;line-height:1.25;font-weight:600;padding:9px 13px;border-radius:16px 16px 16px 3px;opacity:0;transform:scale(.6);transform-origin:0 100%;transition:opacity .15s,transform .3s cubic-bezier(.3,1.7,.6,1);pointer-events:none}
+.hero .say.on{opacity:1;transform:none}.hero .den{position:relative;flex:1 1 0;min-height:84px;display:flex}
 
 /* Eine Seite je Bereich */
 .home{min-height:100%;display:flex;flex-direction:column}

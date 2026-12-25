@@ -10,8 +10,8 @@ android {
         applicationId = "de.hieper.app" // muss dieselbe ID wie die Handy-App sein, sonst kein Abgleich
         minSdk = 30
         targetSdk = 35 // ab 36 braucht der Puls eine andere Berechtigung
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
     buildFeatures.compose = true
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

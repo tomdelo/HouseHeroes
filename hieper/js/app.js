@@ -4,6 +4,7 @@ import { play } from './figure.js';
 import * as S from './streak.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
+import { live } from './mascot.js';
 import { native } from './native.js';
 
 const KEY = 'hieper.v1';
@@ -85,6 +86,22 @@ const ICONS = {
 };
 const TABS = { heute: 'Heute', belohnung: 'Belohnung', verlauf: 'Verlauf', mehr: 'Mehr' };
 
+// Der Hieper auf der Startseite: reagiert auf Finger und Schütteln und redet mit.
+let hinted = false, hush = null, pet = null;
+function speak(text) {
+  const p = document.querySelector('.say');
+  if (!p) return;
+  p.textContent = text; p.classList.add('on');
+  clearTimeout(hush); hush = setTimeout(() => p.classList.remove('on'), 2400);
+}
+function petHieper() {
+  const svg = document.querySelector('#view .pet .monster, #view .welcome .monster');
+  pet?.stop(); pet = null; // render() kann beim Tageswechsel zweimal laufen
+  if (!svg) return;
+  pet = live(svg, { touch: !!svg.closest('.pet'), say: speak, buzz, shake: true });
+  if (!hinted && svg.closest('.pet')) { hinted = true; setTimeout(() => { if (svg.isConnected && !$('sheet').open && !fight) speak('Stups mich mal an!'); }, 1500); }
+}
+
 let shownLook = null;
 function paintLook() {
   const { look } = state.settings, root = document.documentElement, meta = document.querySelector('meta[name=theme-color]');
@@ -108,6 +125,7 @@ function render() {
   $('view').scrollTop = top;
   if (on) fit($('view'));
   if (on && tab === 'heute') tick();
+  petHieper();
   setTimeout(celebrate, 60); // nach dem Schließen eines Dialogs
 }
 
@@ -145,7 +163,7 @@ function heute() {
   return `<div class="home"><header class="hero">
 <div class="top"><span>${s.name ? `Hallo ${esc(s.name)}` : 'Hallo'}</span><button class="purse" data-act="tab" data-v="belohnung" aria-label="${p.balance} Punkte, zu den Belohnungen">${nf(p.balance)} Punkte</button></div>
 <div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
-${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<button class="stage" data-act="poke" aria-label="Hieper antippen">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button>
+${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="den"><button class="stage pet" aria-label="Hieper. Antippen, streicheln oder ziehen.">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button><p class="say" role="status"></p></div>
 <button class="big" data-act="fight">Ich hab Hieper!</button>
 <button class="link" data-act="smoke">Ich habe geraucht</button></header>
 <div class="tiles">
@@ -354,8 +372,8 @@ function drawFight() {
     low: () => `<h1>Erst der Zucker, dann der Hieper.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Jetzt kein Sport. Behandle den Wert so, wie du es mit deinem Diabetesteam besprochen hast, und miss danach nochmal.</p><p>Wirst du verwirrt oder benommen, hol sofort jemanden dazu. Notruf 112.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="sugar" data-v="ok">Neuer Wert ist in Ordnung</button><button class="quiet" data-act="calm">Ohne Sport weiter</button>`,
     high: () => `<h1>Jetzt lieber kein Sport.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Trägst du eine Pumpe, schau auch nach Pumpe und Katheter. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
     unknown: () => `<h1>Ohne Wert kein Sport.</h1><p>Fühlst du dich zittrig oder schwitzt du, miss am Finger nach. Bis dahin geht es ruhig weiter.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
-    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p>${coach(c, monster('angry', hp()))}<button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
-    go: () => `<h2>${c.name}</h2>${coach(c, monster('angry', hp()))}<div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
+    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p>${coach(c, monster('angry', hp(), true))}<button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
+    go: () => `<h2>${c.name}</h2>${coach(c, monster('angry', hp(), true))}<div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
 ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederholung</button>${c.motion && !embedded ? `<button class="quiet" data-act="motion" ${f.motion ? 'disabled' : ''}>${f.motion ? 'Handy zählt mit' : 'Handy mitzählen lassen'}</button>` : ''}` : ''}
 <button class="quiet" data-act="finish">Übung fertig</button>`,
     after: () => `<h1>Und jetzt? Wie stark ist er noch?</h1><div class="stage">${monster('dizzy', hp())}</div>${scale('check')}${smoke}`,
@@ -364,7 +382,12 @@ ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederhol
   };
   $('fight').innerHTML = `<div class="ring">${top}${view[f.step]()}</div>`;
   startCoach($('fight'));
+  boss?.stop(); boss = null;
+  const svg = $('fight').querySelector('.monster');
+  // Beim Zuckercheck bleibt er ruhig, da zählt nur der Wert.
+  if (svg && !['sugar', 'sugarok', 'low', 'high', 'unknown'].includes(f.step)) boss = live(svg, { touch: !['ready', 'go'].includes(f.step), idle: f.step !== 'go', entrance: f.step === 'end' ? 'poof' : '', buzz });
 }
+let boss = null; // der lebendige Hieper im Kampf
 const hp = () => {
   const inRound = fight.goal && fight.step !== 'after' && fight.step !== 'more' ? fight.done / fight.goal : 0;
   return Math.max(0.45, 1 - fight.rounds * 0.17 - inRound * 0.17);
@@ -382,8 +405,9 @@ function go() {
   drawFight();
   navigator.wakeLock?.request('screen').then((w) => { if (fight?.step === 'go') wake = w; else w.release(); }).catch(() => {});
   if (fight.c.unit !== 'secs') return;
+  let hitAt = 0;
   const from = Date.now(); // Uhrzeit statt Zähler, damit es auch bei gesperrtem Display stimmt
-  timer = setInterval(() => { fight.done = Math.min(fight.goal, Math.floor((Date.now() - from) / 1000)); progress(); }, 250);
+  timer = setInterval(() => { fight.done = Math.min(fight.goal, Math.floor((Date.now() - from) / 1000)); if (fight.done > hitAt && fight.done % 3 === 0) { hitAt = fight.done; boss?.hit(0.6); } progress(); }, 250);
 }
 function progress() {
   if (fight.done >= fight.goal) return roundDone();
@@ -396,8 +420,7 @@ function rep() {
   fight.done++;
   buzz(20);
   progress();
-  const r = $('ring');
-  if (r) { r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit'); }
+  boss?.hit();
 }
 function roundDone() {
   stopRound();
@@ -420,7 +443,7 @@ function win() {
   fight.step = 'end';
   drawFight();
 }
-function closeFight() { stopRound(); fight = null; $('fight').close(); render(); }
+function closeFight() { stopRound(); boss?.stop(); boss = null; fight = null; $('fight').close(); render(); }
 
 /* ---------- Eingabeblätter ---------- */
 
@@ -462,12 +485,6 @@ const act = {
   fight: openFight,
   smoke: smokeSheet,
   look(v) { state.settings.look = v; save(); buzz(20); render(); openPanel('looks'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
-  poke(_, b) { // Maskottchen antippen
-    if (b.dataset.busy) return;
-    const before = b.innerHTML, size = b.querySelector('.monster').style.getPropertyValue('--s');
-    b.dataset.busy = 1; b.innerHTML = monster('happy', Number(size)); b.classList.add('hit'); buzz(20);
-    setTimeout(() => { b.innerHTML = before; b.classList.remove('hit'); delete b.dataset.busy; }, 2200);
-  },
   seg(v) { seg[tab] = v; render(); },
   open: openPanel,
   page(v, b) { const box = b.closest('#sheet') ?? $('view'), key = box.querySelector('[data-fit]').dataset.fit; pages.set(key, (pages.get(key) ?? 0) + Number(v)); fit(box); },
