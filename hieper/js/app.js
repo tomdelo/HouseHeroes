@@ -1,5 +1,6 @@
 import * as C from './core.js';
-import { PLACES, pick, target } from './challenges.js';
+import { CHALLENGES, PLACES, pick, target } from './challenges.js';
+import { play } from './figure.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
 import { native } from './native.js';
@@ -184,6 +185,7 @@ function mehr() {
   return `<div class="wrap"><h1>Mehr</h1>
 <section class="note"><h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp: <a href="tel:08008313131"><b>0800 8 31 31 31</b></a><br><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small></p>
 <p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p></section>
+<section><div class="row"><div><h2>So gehen die Übungen</h2><p class="soft">Alle zum Anschauen, in Ruhe vorab.</p></div><button class="go" data-act="moves">Ansehen</button></div></section>
 <section><h2>Geräte</h2>
 <ul class="list"><li><div><h3>Körperwaage</h3><small>Renpho und baugleiche Modelle mit Bluetooth, oder von Hand eintragen</small></div><button class="go" data-act="weigh">Wiegen</button></li>
 <li><div><h3>Pulsgurt oder Uhr</h3><small>${pulse ? `Verbunden, ${pulse} Schläge pro Minute` : 'Alles, was den Bluetooth-Standard Herzfrequenz sendet. Zeigt den Puls beim Training.'}</small></div><button class="go" data-act="heart" ${ble ? '' : 'disabled'}>${dropHeart ? 'Trennen' : 'Verbinden'}</button></li>
@@ -213,6 +215,12 @@ function nextChallenge() {
   fight.used.push(c.id);
 }
 const chips = (act, map, on) => `<div class="chips">${map.map(([k, n]) => `<button data-act="${act}" data-v="${esc(k)}" aria-pressed="${k === on}">${esc(n)}</button>`).join('')}</div>`;
+// Die Figur macht die Übung vor, darunter steht die Ansage zur Bewegung.
+const coach = (c, mini = '') => `<div class="stage coach" id="ring"><canvas data-move="${c.id}" role="img" aria-label="Vorführung: ${c.name}. ${c.how}"></canvas>${mini && `<div class="mini">${mini}</div>`}</div><p class="cue" aria-hidden="true"></p>`;
+function startCoach(root) {
+  const canvas = root.querySelector('[data-move]');
+  if (canvas) play(canvas, canvas.dataset.move, (text) => { root.querySelector('.cue').textContent = text; });
+}
 const scale = (act) => `<div class="scale">${[1, 2, 3, 4, 5].map((n) => `<button data-act="${act}" data-v="${n}" aria-label="Stärke ${n} von 5">${n}</button>`).join('')}</div><div class="row"><small>kaum da</small><small>kaum auszuhalten</small></div>`;
 
 function drawFight() {
@@ -225,10 +233,10 @@ function drawFight() {
 <button class="quiet" data-act="sugar" data-v="low">Unter ${state.settings.sugarLow}, oder der Pfeil zeigt nach unten</button><button class="big" data-act="sugar" data-v="ok">${state.settings.sugarLow} bis ${state.settings.sugarHigh} und stabil</button><button class="quiet" data-act="sugar" data-v="high">Über ${state.settings.sugarHigh}</button><button class="quiet" data-act="sugar" data-v="unknown">Kein Wert da</button>`,
     sugarok: () => `<h1>${sugarText()}</h1><p>Das passt für Sport. Fühlt es sich anders an, schau in deine Libre-App oder miss am Finger nach.</p><div class="stage">${monster('angry', hp())}</div><button class="big" data-act="sugar" data-v="ok">Passt, los</button><button class="quiet" data-act="sugar" data-v="low">Fühlt sich nicht gut an</button>`,
     low: () => `<h1>Erst der Zucker, dann der Hieper.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Jetzt kein Sport. Behandle den Wert so, wie du es mit deinem Diabetesteam besprochen hast, und miss danach nochmal.</p><p>Wirst du verwirrt oder benommen, hol sofort jemanden dazu. Notruf 112.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="sugar" data-v="ok">Neuer Wert ist in Ordnung</button><button class="quiet" data-act="calm">Ohne Sport weiter</button>`,
-    high: () => `<h1>Jetzt lieber kein Sport.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
+    high: () => `<h1>Jetzt lieber kein Sport.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Trägst du eine Pumpe, schau auch nach Pumpe und Katheter. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
     unknown: () => `<h1>Ohne Wert kein Sport.</h1><p>Fühlst du dich zittrig oder schwitzt du, miss am Finger nach. Bis dahin geht es ruhig weiter.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
-    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p><div class="stage">${monster('angry', hp())}</div><button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
-    go: () => `<h2>${c.name}</h2><div class="stage" id="ring">${monster('angry', hp())}</div><div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
+    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p>${coach(c, monster('angry', hp()))}<button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
+    go: () => `<h2>${c.name}</h2>${coach(c, monster('angry', hp()))}<div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
 ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederholung</button>${c.motion && !embedded ? `<button class="quiet" data-act="motion" ${f.motion ? 'disabled' : ''}>${f.motion ? 'Handy zählt mit' : 'Handy mitzählen lassen'}</button>` : ''}` : ''}
 <button class="quiet" data-act="finish">Übung fertig</button>`,
     after: () => `<h1>Und jetzt? Wie stark ist er noch?</h1><div class="stage">${monster('dizzy', hp())}</div>${scale('check')}${smoke}`,
@@ -236,6 +244,7 @@ ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederhol
     end: () => `<h1>Hieper besiegt.</h1><div class="stage">${monster('sleep', 0.45)}</div><p class="gain">+${f.gain} Punkte</p><p>Von Stärke ${f.before} auf ${f.now}. ${f.levelUp ? `Du bist jetzt Level ${f.levelUp.n}: ${f.levelUp.title}. ` : ''}${f.newBadges.length ? `Neues Abzeichen: ${f.newBadges.join(', ')}.` : 'Trink ein Glas Wasser.'}</p><button class="big" data-act="close">Weiter</button>`,
   };
   $('fight').innerHTML = `<div class="ring">${top}${view[f.step]()}</div>`;
+  startCoach($('fight'));
 }
 const hp = () => {
   const inRound = fight.goal && fight.step !== 'after' && fight.step !== 'more' ? fight.done / fight.goal : 0;
@@ -296,6 +305,14 @@ function closeFight() { stopRound(); fight = null; $('fight').close(); render();
 
 /* ---------- Eingabeblätter ---------- */
 
+function showMoves() {
+  sheet(`<h2>So gehen die Übungen</h2><p>Tipp eine an, dann macht sie es dir vor.</p><div class="moves">${CHALLENGES.map((c) => `<button data-act="demo" data-v="${c.id}">${c.name}</button>`).join('')}</div><button class="go" data-act="shut">Schließen</button>`);
+}
+function showDemo(id) {
+  const c = CHALLENGES.find((x) => x.id === id);
+  sheet(`<h2>${c.name}</h2>${coach(c)}<p>${c.how}</p><div class="two"><button data-act="moves">Alle Übungen</button><button class="go" data-act="shut">Schließen</button></div>`);
+  startCoach($('sheet'));
+}
 function sheet(html) { $('sheet').innerHTML = html; if (!$('sheet').open) $('sheet').showModal(); }
 const cancel = '<button type="button" data-act="shut">Abbrechen</button>';
 
@@ -334,6 +351,8 @@ const act = {
   strength(v) { fight.before = fight.now = Number(v); act.again(); },
   sugar(v) { fight.calm = v !== 'ok'; if (v === 'ok') nextChallenge(); else fight.step = v; drawFight(); },
   calm() { nextChallenge(); drawFight(); },
+  moves: () => showMoves(),
+  demo: (id) => showDemo(id),
   swap() { nextChallenge(); drawFight(); },
   go, rep,
   finish: roundDone,

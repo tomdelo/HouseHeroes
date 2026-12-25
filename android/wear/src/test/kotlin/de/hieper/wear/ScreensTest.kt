@@ -72,5 +72,17 @@ class ScreensTest {
         rule.onNodeWithText("Zuckerwert zu alt").assertExists()
     }
 
+    @Test fun `Jede Übung der Uhr hat eine Vorführung`() {
+        val assets = rule.activity.assets
+        for (e in Training.all) {
+            val demo = Demo.parse(assets.open("moves/${e.id}.txt").bufferedReader().use { it.readText() })
+            for (t in 0L..20_000L step 170) assertTrue(e.id, demo.at(t).size > 20 && demo.caption(t).isNotBlank())
+        }
+        fight = Fight(step = Step.Ready(Training.all.first { it.id == "breath" }, 90), after = 3)
+        show(); shot("10-atmen")
+        fight = Fight(step = Step.Go(Training.all.first { it.id == "jack" }, 25, 7), after = 3)
+        shot("11-hampelmann")
+    }
+
     @Test fun `Ohne Handy kommt ein Hinweis`() { show(null); rule.onNodeWithText("Hieper!").assertDoesNotExist() }
 }

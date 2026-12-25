@@ -27,6 +27,10 @@ gleichen sie sich nicht ab. Ein Update braucht den Schlüssel der alten Version.
    Hieper als Empfänger wählen.
 4. In Hieper unter "Mehr" den Diabetes-Modus einschalten.
 
+**Mit Insulinpumpe:** Startet die Pumpen-App den Sensor (zum Beispiel CamAPS FX),
+kommt über LibreLinkUp möglicherweise nichts an. GlucoDataHandler hat dafür als
+Quelle "Benachrichtigungen" (Beta). Den Sensor nie für Hieper umstellen.
+
 Hieper liest nur mit. Werte über 10 Minuten gelten als unbekannt, dann fragt die
 App nach. Alarme und Behandlung laufen immer über die Libre-App.
 

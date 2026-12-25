@@ -68,3 +68,14 @@ class FightTest {
         assertTrue((Fight(after = 5).ready(false, calm = true).step as Step.Ready).exercise.calm)
     }
 }
+
+class DemoTest {
+    private val demo = Demo.parse("100\nRunter\tl ff0000 4 0 0 10 10;c 00ff00 0 0 5\nHoch\tl ff0000 4 0 0 20 10;c 00ff00 90 0 5\n")
+
+    @Test fun `Zwischen zwei Bildern wird weich überblendet, Sprünge nicht`() {
+        val s = demo.at(50)
+        assertEquals(15f, s[0].v[3]); assertEquals(0f, s[1].v[0])
+        assertEquals(0xFFFF0000.toInt(), s[0].color)
+        assertEquals("Hoch", demo.caption(150)); assertEquals("Runter", demo.caption(200))
+    }
+}

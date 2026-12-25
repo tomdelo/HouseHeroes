@@ -1,5 +1,6 @@
 package de.hieper.wear
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -10,6 +11,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,7 +35,7 @@ private val Smoke = Color(0xFFF4EEF8)
         CompositionLocalProvider(LocalContentColor provides ink) {
             Box(Modifier.fillMaxSize().background(ground)) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp),
+                    Modifier.fillMaxSize().verticalScroll(key(fight?.step?.let { it::class }) { rememberScrollState() }).padding(horizontal = 22.dp, vertical = 26.dp),
                     Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
                     when (val s = fight?.step) {
@@ -41,14 +43,17 @@ private val Smoke = Color(0xFFF4EEF8)
                         Step.Strength -> { Title("Wie stark?"); Numbers { onChange(fight.strength(it, gate(), gentle)) } }
                         is Step.Sugar -> SugarStep(s.gate, glucose, now) { calm -> onChange(fight.ready(gentle, calm)) }
                         is Step.Ready -> {
-                            Title("${s.goal} ${if (s.exercise.seconds) "Sek." else "Mal"}")
-                            Title(s.exercise.name, 18); Body(s.exercise.hint)
+                            Coach(s.exercise, 80.dp, caption = false)
+                            Title("${s.goal} ${if (s.exercise.seconds) "Sek." else "Mal"} ${s.exercise.name}", 16)
                             Pill("Start") { onChange(fight.go()) }
+                            Body(s.exercise.hint)
                         }
                         is Step.Go -> {
-                            Body(s.exercise.name)
-                            Hieper(1f - 0.5f * s.done / s.goal, Modifier.size(52.dp))
-                            Title("${s.goal - s.done}", 44)
+                            Coach(s.exercise, 82.dp, caption = s.exercise.calm)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Hieper(1f - 0.5f * s.done / s.goal, Modifier.size(34.dp))
+                                Title("${s.goal - s.done}", 40)
+                            }
                             Body(if (pulse > 0) "Puls $pulse" else if (s.exercise.seconds) "Sekunden" else "noch")
                             if (!s.exercise.seconds) Pill("+1") { onChange(fight.rep()) }
                             Quiet("Fertig") { onChange(fight.roundDone()) }
@@ -94,9 +99,43 @@ private val Smoke = Color(0xFFF4EEF8)
     when (gate) {
         Gate.OK -> { Body("Passt für Sport."); Pill("Los") { next(false) }; Quiet("Fühlt sich nicht gut an") { next(true) } }
         Gate.LOW -> { Title("Kein Sport.", 20); Body("Behandle den Wert wie mit deinem Diabetesteam besprochen."); Quiet("Ruhig weiter") { next(true) } }
-        Gate.HIGH -> { Title("Kein Sport.", 20); Body("Wert prüfen, falls nötig Ketone."); Quiet("Ruhig weiter") { next(true) } }
+        Gate.HIGH -> { Title("Kein Sport.", 20); Body("Wert prüfen, falls nötig Ketone. Mit Pumpe auch Pumpe und Katheter."); Quiet("Ruhig weiter") { next(true) } }
         Gate.UNKNOWN -> { Title("Kein frischer Wert", 18); Body("Schau in die Libre-App."); Quiet("Ohne Sport weiter") { next(true) }; Quiet("Wert ist stabil und gut") { next(false) } }
     }
+}
+
+/** Macht die Übung vor. Die Bilder kommen aus hieper/js/figure.js, siehe hieper/tools/export-wear.mjs. */
+@Composable private fun Coach(e: Exercise, height: Dp, caption: Boolean) {
+    val assets = LocalContext.current.assets
+    val demo = remember(e.id) { Demo.parse(assets.open("moves/${e.id}.txt").bufferedReader().use { it.readText() }) }
+    var t by remember(e.id) { mutableLongStateOf(0L) }
+    LaunchedEffect(e.id) { val from = withInfiniteAnimationFrameMillis { it }; while (true) withInfiniteAnimationFrameMillis { t = it - from } }
+    Canvas(Modifier.size(height * 240f / 215f, height).clip(RoundedCornerShape(22.dp)).background(Smoke).semantics { contentDescription = "Vorführung ${e.name}. ${e.hint}" }) {
+        val k = size.height / 215f
+        for (s in demo.at(t)) {
+            val color = Color(s.color)
+            val v = s.v
+            if (s.type == 'c') { drawCircle(color, v[2] * k, Offset(v[0] * k, v[1] * k)); continue }
+            val from = if (s.type == 'l') 1 else 0
+            val path = Path().apply {
+                moveTo(v[from] * k, v[from + 1] * k)
+                if (s.type == 's') { // weich durch alle Punkte, wie paint() in figure.js
+                    val n = v.size / 2
+                    fun x(i: Int) = v[(i + n) % n * 2] * k
+                    fun y(i: Int) = v[(i + n) % n * 2 + 1] * k
+                    for (i in 0 until n) cubicTo(
+                        x(i) + (x(i + 1) - x(i - 1)) / 6, y(i) + (y(i + 1) - y(i - 1)) / 6,
+                        x(i + 1) - (x(i + 2) - x(i)) / 6, y(i + 1) - (y(i + 2) - y(i)) / 6, x(i + 1), y(i + 1),
+                    )
+                    return@apply
+                }
+                for (i in from + 2 until v.size step 2) lineTo(v[i] * k, v[i + 1] * k)
+            }
+            if (s.type == 'l') drawPath(path, color, style = Stroke(v[0] * k, cap = StrokeCap.Round, join = StrokeJoin.Round)) else drawPath(path, color)
+        }
+    }
+    val text by remember(e.id) { derivedStateOf { demo.caption(t) } }
+    if (caption) Body(text)
 }
 
 @Composable private fun Title(t: String, size: Int = 22) = Text(t, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)

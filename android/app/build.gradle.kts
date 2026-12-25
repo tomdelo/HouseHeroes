@@ -5,7 +5,7 @@ plugins {
 
 // Die Oberfläche liegt nur einmal im Repo, in ../hieper, und wird beim Bauen übernommen.
 val webAssets = tasks.register<Sync>("webAssets") {
-    from(rootDir.resolve("../hieper")) { exclude("test", "README.md", "package.json", "sw.js", "node_modules") }
+    from(rootDir.resolve("../hieper")) { exclude("test", "tools", "README.md", "package.json", "sw.js", "node_modules") }
     into(layout.buildDirectory.dir("web/www"))
 }
 
@@ -16,8 +16,8 @@ android {
         applicationId = "de.hieper.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("web"))
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

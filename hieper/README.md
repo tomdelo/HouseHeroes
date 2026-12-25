@@ -55,6 +55,12 @@ Unter [`../android`](../android/README.md) liegt die Android-App mit Uhren-App.
 Sie zeigt genau diese Oberfläche und ergänzt Bluetooth, Zuckerwert und Uhr über
 `js/native.js`.
 
+## Übungen vorführen
+
+`js/figure.js` enthält die gezeichnete Person mit allen Bewegungen. Nach Änderungen
+daran einmal `node tools/export-wear.mjs` ausführen, damit die Uhr dieselben
+Bewegungen zeigt. Ein Test erinnert daran.
+
 ## Aufbau
 
 - `js/core.js` Punkte, Level, Ersparnis, Abzeichen (ohne DOM)
