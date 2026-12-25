@@ -49,6 +49,12 @@ offiziell, der Paketaufbau ist durch das Projekt
 **Stand jetzt nur mit simulierten Paketen getestet, nicht mit echten Geräten.**
 Auch die Schwelle des Bewegungszählers (`RepCounter`) braucht einen Praxistest.
 
+## Android-App und Uhr
+
+Unter [`../android`](../android/README.md) liegt die Android-App mit Uhren-App.
+Sie zeigt genau diese Oberfläche und ergänzt Bluetooth, Zuckerwert und Uhr über
+`js/native.js`.
+
 ## Aufbau
 
 - `js/core.js` Punkte, Level, Ersparnis, Abzeichen (ohne DOM)

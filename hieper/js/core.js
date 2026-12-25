@@ -26,6 +26,36 @@ export function newState() {
 // Grenzen für Sport bei Diabetes in mg/dl. Unter 70 beginnt die Unterzuckerung.
 export const validLimits = (low, high) => low >= 70 && low <= 180 && high > low && high <= 350;
 
+// Darf gerade Sport gemacht werden? Dieselbe Regel steht in android/core/Sugar.kt.
+// Älter als 10 Minuten gilt als unbekannt, ab 1 mg/dl pro Minute abwärts als fallend.
+export const SUGAR_MAX_AGE = 10 * 60000;
+export function sugarGate(g, { sugarLow, sugarHigh }, now) {
+  if (!g || !Number.isFinite(g.mgdl) || g.mgdl <= 0 || !Number.isFinite(g.time)) return 'unknown';
+  if (now - g.time > SUGAR_MAX_AGE || g.time - now > 60000) return 'unknown';
+  if (g.mgdl < sugarLow) return 'low';
+  if (g.mgdl > sugarHigh) return 'high';
+  if (!Number.isFinite(g.rate)) return 'unknown';
+  return g.rate <= -1 ? 'low' : 'ok';
+}
+export function sugarTrend(rate) {
+  if (!Number.isFinite(rate)) return 'Trend unbekannt';
+  if (rate <= -2) return 'fällt schnell';
+  if (rate <= -1) return 'fällt';
+  if (rate < 1) return 'stabil';
+  return rate < 2 ? 'steigt' : 'steigt schnell';
+}
+
+// Übernimmt einen auf der Uhr besiegten Hieper. Doppelte Übertragungen zählen nur einmal.
+export function addWatchResult(state, r) {
+  const int = (x, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(x) || 0)));
+  if (!r || !r.id || !Number.isFinite(r.t) || state.events.some((e) => e.id === r.id)) return false;
+  const rounds = int(r.rounds, 0, 3);
+  state.events.push({ id: String(r.id), t: r.t, type: 'craving', won: true, before: int(r.before, 1, 5), after: int(r.after, 1, 5),
+    trigger: '', rounds, squats: int(r.squats, 0, 500), challenges: [], points: cravingPoints(rounds) });
+  state.events.sort((a, b) => a.t - b.t);
+  return true;
+}
+
 // Prüft gespeicherte oder importierte Daten und ergänzt fehlende Felder.
 export function normalize(raw) {
   if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.events) || !Array.isArray(raw.rewards)) return null;

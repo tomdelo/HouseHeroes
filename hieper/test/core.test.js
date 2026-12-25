@@ -87,3 +87,26 @@ test('Diabetes: unsinnige Grenzen fallen auf die Vorgabe zurück', () => {
   assert.deepEqual(load(40, 240), [100, 250]);
   assert.deepEqual(load('x', 240), [100, 250]);
 });
+
+test('Diabetes: Sport nur mit frischem, stabilem Wert im Bereich', () => {
+  const s = { sugarLow: 100, sugarHigh: 250 }, now = 1e12;
+  const g = (mgdl, rate = 0, ageMin = 1) => C.sugarGate({ mgdl, rate, time: now - ageMin * 60000 }, s, now);
+  assert.equal(g(140), 'ok');
+  assert.equal(g(100), 'ok');
+  assert.equal(g(99), 'low');
+  assert.equal(g(251), 'high');
+  assert.equal(g(180, -1), 'low');
+  assert.equal(g(140, NaN), 'unknown');
+  assert.equal(g(140, 0, 11), 'unknown');
+  assert.equal(g(140, 0, -5), 'unknown');
+  assert.equal(C.sugarGate(null, s, now), 'unknown');
+});
+
+test('Uhr: Ergebnis zählt genau einmal, Werte werden begrenzt', () => {
+  const s = make([]);
+  const r = { id: 'w1', t: at(2), before: 9, after: 1, rounds: 99, squats: 12 };
+  assert.equal(C.addWatchResult(s, r), true);
+  assert.equal(C.addWatchResult(s, r), false);
+  assert.equal(s.events.length, 1);
+  assert.deepEqual([s.events[0].before, s.events[0].rounds, s.events[0].points], [5, 3, 25]);
+});

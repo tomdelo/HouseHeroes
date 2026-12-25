@@ -2,6 +2,7 @@ import * as C from './core.js';
 import { PLACES, pick, target } from './challenges.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
+import { native } from './native.js';
 
 const KEY = 'hieper.v1';
 const $ = (id) => document.getElementById(id);
@@ -18,12 +19,14 @@ let tab = 'heute';
 let fight = null;
 let pulse = null, dropHeart = null, dropScale = null;
 let chartDay = null;
+let sugar = null; // letzter Wert vom Sensor, nur in der Android-App
 
 function load() {
   try { return C.normalize(JSON.parse(localStorage.getItem(KEY))) ?? C.newState(); } catch { return C.newState(); }
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast('Speichern hat nicht geklappt. Ist der Speicher voll oder privates Surfen an?'); }
+  syncWatch();
 }
 function add(event) {
   const e = { id: C.newId(), t: Date.now(), ...event };
@@ -32,6 +35,21 @@ function add(event) {
   save();
   return e;
 }
+// Die Uhr bekommt nur, was sie anzeigt, nicht den ganzen Verlauf.
+function syncWatch() {
+  const s = state.settings;
+  if (!native || !s.onboarded) return;
+  native.call('sync', { quitAt: s.quitAt, since: C.smokeFreeSince(state), points: C.points(state, Date.now()).balance, gentle: s.gentle, diabetes: s.diabetes, sugarLow: s.sugarLow, sugarHigh: s.sugarHigh }).catch((e) => console.warn('Uhr nicht erreichbar', e));
+}
+async function fetchWatch() {
+  const list = await native.call('watchResults');
+  if (!list.length || !state.settings.onboarded) return;
+  const n = list.filter((r) => C.addWatchResult(state, r)).length;
+  save();
+  await native.call('watchAck', { ids: list.map((r) => r.id) });
+  if (n) { if (!fight && !$('sheet').open) render(); toast(n === 1 ? 'Ein Hieper von der Uhr übernommen.' : `${n} Hieper von der Uhr übernommen.`); }
+}
+const sugarText = () => `${nf(sugar.mgdl)} mg/dl, ${C.sugarTrend(sugar.rate)}, vor ${Math.max(0, Math.round((Date.now() - sugar.time) / 60000))} Min.`;
 let toastTimer;
 function toast(text) {
   $('toast').textContent = text;
@@ -102,7 +120,7 @@ function heute() {
   return `<header class="hero">
 <div class="top"><span>${s.name ? `Hallo ${esc(s.name)}` : 'Hallo'}</span><button class="purse" data-act="tab" data-v="belohnung" aria-label="${p.balance} Punkte, zu den Belohnungen">${nf(p.balance)} Punkte</button></div>
 <div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
-<div class="stage">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</div>
+${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="stage">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</div>
 <button class="big" data-act="fight">Ich hab Hieper!</button>
 <button class="link" data-act="smoke">Ich habe geraucht</button></header>
 <div class="wrap">
@@ -169,7 +187,7 @@ function mehr() {
 <section><h2>Geräte</h2>
 <ul class="list"><li><div><h3>Körperwaage</h3><small>Renpho und baugleiche Modelle mit Bluetooth, oder von Hand eintragen</small></div><button class="go" data-act="weigh">Wiegen</button></li>
 <li><div><h3>Pulsgurt oder Uhr</h3><small>${pulse ? `Verbunden, ${pulse} Schläge pro Minute` : 'Alles, was den Bluetooth-Standard Herzfrequenz sendet. Zeigt den Puls beim Training.'}</small></div><button class="go" data-act="heart" ${ble ? '' : 'disabled'}>${dropHeart ? 'Trennen' : 'Verbinden'}</button></li>
-<li><div><h3>Handy als Zähler</h3><small>Zählt Kniebeugen und Hampelmänner mit. Den Schalter findest du in der Übung.</small></div></li></ul>
+${native ? `<li><div><h3>Libre-Sensor</h3><small>${sugar ? sugarText() : 'Noch kein Wert. Trag Hieper in GlucoDataHandler als Empfänger der Glucodata-Broadcasts ein.'}</small></div></li>` : ''}<li><div><h3>Handy als Zähler</h3><small>Zählt Kniebeugen und Hampelmänner mit. Den Schalter findest du in der Übung.</small></div></li></ul>
 ${ble ? '' : `<p class="soft">${embedded ? 'In dieser Vorschau ist Bluetooth gesperrt.' : 'Dieser Browser kann kein Bluetooth.'} Es klappt mit Chrome auf Android oder am Computer. Auf dem iPhone geht es in Safari nicht, dort trägst du das Gewicht von Hand ein.</p>`}</section>
 <section><h2>Dein Profil</h2><form data-form="profile">${profileFields(state.settings)}
 <label class="check" for="f-hide"><input id="f-hide" name="hideWeight" type="checkbox" ${state.settings.hideWeight ? 'checked' : ''}><span>Gewicht nie anzeigen<br><small>Die Waage zählt trotzdem fürs Spiel.</small></span></label>
@@ -205,8 +223,9 @@ function drawFight() {
     start: () => `<h1>Wie stark ist er?</h1><div class="stage slim">${monster('angry', 1)}</div><div>Wo bist du?${chips('place', Object.entries(PLACES), f.place)}</div><div>Was war los? <small>(freiwillig)</small>${chips('trigger', C.TRIGGERS.map((t) => [t, t]), f.trigger)}</div>${scale('strength')}`,
     sugar: () => `<h1>Erst kurz auf den Sensor schauen.</h1><p>Zittern, Schwitzen und Unruhe können auch eine Unterzuckerung sein.</p><div class="stage">${monster('angry', 1)}</div>
 <button class="quiet" data-act="sugar" data-v="low">Unter ${state.settings.sugarLow}, oder der Pfeil zeigt nach unten</button><button class="big" data-act="sugar" data-v="ok">${state.settings.sugarLow} bis ${state.settings.sugarHigh} und stabil</button><button class="quiet" data-act="sugar" data-v="high">Über ${state.settings.sugarHigh}</button><button class="quiet" data-act="sugar" data-v="unknown">Kein Wert da</button>`,
-    low: () => `<h1>Erst der Zucker, dann der Hieper.</h1><p>Jetzt kein Sport. Behandle den Wert so, wie du es mit deinem Diabetesteam besprochen hast, und miss danach nochmal.</p><p>Wirst du verwirrt oder benommen, hol sofort jemanden dazu. Notruf 112.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="sugar" data-v="ok">Neuer Wert ist in Ordnung</button><button class="quiet" data-act="calm">Ohne Sport weiter</button>`,
-    high: () => `<h1>Jetzt lieber kein Sport.</h1><p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
+    sugarok: () => `<h1>${sugarText()}</h1><p>Das passt für Sport. Fühlt es sich anders an, schau in deine Libre-App oder miss am Finger nach.</p><div class="stage">${monster('angry', hp())}</div><button class="big" data-act="sugar" data-v="ok">Passt, los</button><button class="quiet" data-act="sugar" data-v="low">Fühlt sich nicht gut an</button>`,
+    low: () => `<h1>Erst der Zucker, dann der Hieper.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Jetzt kein Sport. Behandle den Wert so, wie du es mit deinem Diabetesteam besprochen hast, und miss danach nochmal.</p><p>Wirst du verwirrt oder benommen, hol sofort jemanden dazu. Notruf 112.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="sugar" data-v="ok">Neuer Wert ist in Ordnung</button><button class="quiet" data-act="calm">Ohne Sport weiter</button>`,
+    high: () => `<h1>Jetzt lieber kein Sport.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
     unknown: () => `<h1>Ohne Wert kein Sport.</h1><p>Fühlst du dich zittrig oder schwitzt du, miss am Finger nach. Bis dahin geht es ruhig weiter.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
     ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p><div class="stage">${monster('angry', hp())}</div><button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
     go: () => `<h2>${c.name}</h2><div class="stage" id="ring">${monster('angry', hp())}</div><div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
@@ -312,7 +331,7 @@ const act = {
   day(v) { chartDay = Number(v); render(); },
   place(v) { fight.place = v; state.settings.place = v; save(); drawFight(); },
   trigger(v) { fight.trigger = fight.trigger === v ? '' : v; drawFight(); },
-  strength(v) { fight.before = fight.now = Number(v); if (state.settings.diabetes) fight.step = 'sugar'; else nextChallenge(); drawFight(); },
+  strength(v) { fight.before = fight.now = Number(v); act.again(); },
   sugar(v) { fight.calm = v !== 'ok'; if (v === 'ok') nextChallenge(); else fight.step = v; drawFight(); },
   calm() { nextChallenge(); drawFight(); },
   swap() { nextChallenge(); drawFight(); },
@@ -327,7 +346,17 @@ const act = {
     } catch (e) { toast(e.message); }
   },
   check(v) { fight.now = Number(v); if (fight.now >= 3 && fight.rounds < 3) { fight.step = 'more'; drawFight(); } else win(); },
-  again() { nextChallenge(); drawFight(); },
+  // Vor jeder Runde: Mit frischem Sensorwert entscheidet die App, sonst fragt sie nach.
+  again() {
+    if (!state.settings.diabetes) nextChallenge();
+    else {
+      const gate = C.sugarGate(sugar, state.settings, Date.now());
+      fight.auto = gate !== 'unknown';
+      fight.calm = gate !== 'ok';
+      fight.step = { unknown: 'sugar', ok: 'sugarok', low: 'low', high: 'high' }[gate];
+    }
+    drawFight();
+  },
   win,
   abort() { closeFight(); },
   close: closeFight,
@@ -377,6 +406,7 @@ const act = {
   del: (v) => confirmSheet('Eintrag löschen?', 'Punkte und Zeiten werden neu berechnet.', 'delyes', 'Löschen', v),
   delyes(v) { state.events = state.events.filter((e) => e.id !== v); save(); $('sheet').close(); render(); },
   export() {
+    if (native) return native.call('export', { name: `hieper-sicherung-${C.dayKey(Date.now())}.json`, text: JSON.stringify(state) }).then((ok) => ok && toast('Sicherung gespeichert.')).catch((e) => toast(e.message));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
     a.download = `hieper-sicherung-${C.dayKey(Date.now())}.json`;
@@ -457,4 +487,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !f
 
 render();
 setInterval(tick, 10000);
-if ('serviceWorker' in navigator && !embedded) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline-Modus nicht verfügbar', e));
+if (native) {
+  const refresh = () => { if (!fight && !$('sheet').open && (tab === 'heute')) render(); };
+  native.on('glucose', (g) => { sugar = g; refresh(); });
+  native.on('watch', () => fetchWatch().catch(console.warn));
+  native.call('glucose').then((g) => { sugar = g; refresh(); }).catch(console.warn);
+  fetchWatch().catch(console.warn);
+  syncWatch();
+} else if ('serviceWorker' in navigator && !embedded) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline-Modus nicht verfügbar', e));
+// Zurück-Taste der Android-App: true heißt, hier wurde etwas geschlossen.
+window.hieperBack = () => {
+  if ($('sheet').open) $('sheet').close();
+  else if (fight) closeFight();
+  else if (tab !== 'heute') act.tab('heute');
+  else return false;
+  return true;
+};
