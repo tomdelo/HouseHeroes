@@ -1,0 +1,449 @@
+import * as C from './core.js';
+import { PLACES, pick, target } from './challenges.js';
+import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
+import { monster } from './monster.js';
+
+const KEY = 'hieper.v1';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const nf = (n, d = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const euro = (n) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const date = (t) => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+const localInput = (t) => { const d = new Date(t); return new Date(t - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+const parseNum = (s) => Number(String(s).trim().replace(',', '.'));
+const embedded = window.top !== window; // Vorschau im Rahmen, dort sind Downloads gesperrt
+
+let state = load();
+let tab = 'heute';
+let fight = null;
+let pulse = null, dropHeart = null, dropScale = null;
+let chartDay = null;
+
+function load() {
+  try { return C.normalize(JSON.parse(localStorage.getItem(KEY))) ?? C.newState(); } catch { return C.newState(); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast('Speichern hat nicht geklappt. Ist der Speicher voll oder privates Surfen an?'); }
+}
+function add(event) {
+  const e = { id: C.newId(), t: Date.now(), ...event };
+  state.events.push(e);
+  state.events.sort((a, b) => a.t - b.t);
+  save();
+  return e;
+}
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text;
+  // Neu öffnen, damit der Hinweis über einem offenen Dialog liegt
+  if ($('toast').showPopover && $('toast').matches(':popover-open')) $('toast').hidePopover();
+  $('toast').showPopover?.();
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), 3500);
+}
+const buzz = (p) => navigator.vibrate?.(p);
+
+/* ---------- Seiten ---------- */
+
+const ICONS = {
+  heute: '<path d="M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 1-3 0-5 0-8z"/>',
+  belohnung: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-5-2-4 1 0 2 2 2 4zm0 0c5 0 5-5 2-4-1 0-2 2-2 4z"/>',
+  verlauf: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
+  mehr: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+};
+const TABS = { heute: 'Heute', belohnung: 'Belohnung', verlauf: 'Verlauf', mehr: 'Mehr' };
+
+function render() {
+  const on = state.settings.onboarded;
+  $('nav').hidden = !on;
+  $('nav').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-act="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${n}</button>`).join('');
+  const top = $('view').scrollTop;
+  $('view').innerHTML = on ? { heute, belohnung, verlauf, mehr }[tab]() : welcome();
+  $('view').scrollTop = top;
+  if (on && tab === 'heute') tick();
+}
+
+function profileFields(s) {
+  return `<label for="f-name">Wie heißt du?<small>Freiwillig, bleibt auf diesem Gerät.</small><input id="f-name" name="name" maxlength="40" autocomplete="off" value="${esc(s.name)}"></label>
+<label for="f-cigs">Zigaretten pro Tag<small>Vor dem Rauchstopp, ehrlich geschätzt.</small><input id="f-cigs" name="cigsPerDay" inputmode="numeric" required value="${s.cigsPerDay}"></label>
+<div class="two"><label for="f-price">Preis pro Packung<input id="f-price" name="packPrice" inputmode="decimal" required value="${nf(s.packPrice, 2)}"></label>
+<label for="f-size">Stück pro Packung<input id="f-size" name="packSize" inputmode="numeric" required value="${s.packSize}"></label></div>
+<label for="f-quit">Dein Rauchstopp<small>Liegt er in der Zukunft, übst du bis dahin schon mal Hieper besiegen.</small><input id="f-quit" name="quitAt" type="datetime-local" required value="${localInput(s.quitAt ?? Date.now())}"></label>
+<label class="check" for="f-gentle"><input id="f-gentle" name="gentle" type="checkbox" ${s.gentle ? 'checked' : ''}><span>Nur gelenkschonende Übungen<br><small>Ohne Sprünge und tiefe Kniebeugen.</small></span></label>`;
+}
+
+function welcome() {
+  return `<header class="welcome"><div><h1>Das ist der Hieper.</h1><p>Immer wenn er kommt, machst du ihn mit einer kurzen Sportrunde klein.</p></div>${monster('angry', 1)}</header>
+<div class="wrap"><form data-form="profile">${profileFields(state.settings)}
+<p class="soft">Bei Herz- oder Lungenerkrankungen, in der Schwangerschaft oder wenn du lange keinen Sport gemacht hast, sprich vorher mit deiner Ärztin oder deinem Arzt.</p>
+<button class="big">Los geht's</button></form></div>`;
+}
+
+function duration(ms) {
+  const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  if (d) return [pl(d, 'Tag', 'Tage'), `${h} Std. ${m % 60} Min.`];
+  if (h) return [`${h} Std.`, `${m % 60} Min.`];
+  return [`${m} Min.`, ''];
+}
+
+function heute() {
+  const now = Date.now(), s = state.settings, prep = C.isPrep(state, now), p = C.points(state, now), lv = C.level(p.earned);
+  const days = prep ? 0 : (now - C.smokeFreeSince(state)) / C.DAY;
+  const save = C.savings(state, now), st = C.stats(state);
+  const smokedToday = state.events.filter((e) => e.type === 'smoke' && C.dayKey(e.t) === C.dayKey(now)).length;
+  const open = state.events.filter((e) => e.type === 'redeem' && !e.used);
+  const nextBody = C.BODY.findIndex(([d]) => d > days);
+  const kg = C.liftedKg(state), lift = kg === null ? null : C.liftStage(kg);
+  return `<header class="hero">
+<div class="top"><span>${s.name ? `Hallo ${esc(s.name)}` : 'Hallo'}</span><button class="purse" data-act="tab" data-v="belohnung" aria-label="${p.balance} Punkte, zu den Belohnungen">${nf(p.balance)} Punkte</button></div>
+<div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
+<div class="stage">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</div>
+<button class="big" data-act="fight">Ich hab Hieper!</button>
+<button class="link" data-act="smoke">Ich habe geraucht</button></header>
+<div class="wrap">
+${prep ? `<section><h2>Heute ${smokedToday} von sonst ${s.cigsPerDay} Zigaretten</h2><p class="soft">Jeder besiegte Hieper bis zum Rauchstopp ist Training. Räum bis dahin Aschenbecher und Feuerzeuge weg.</p></section>`
+    : `<section class="trio"><div><b>${nf(st.won)}</b><small>Hieper besiegt</small></div><div><b>${nf(save.cigs)}</b><small>nicht geraucht</small></div><div><b>${nf(save.money, save.money < 100 ? 2 : 0)} €</b><small>gespart</small></div></section>`}
+${open.length ? `<section><h2>Offene Gutscheine</h2><ul class="list">${open.map(voucher).join('')}</ul></section>` : ''}
+<section><div class="row"><h2>Level ${lv.n}: ${lv.title}</h2><small>${nf(lv.to - p.earned)} bis Level ${lv.n + 1}</small></div><div class="meter"><i style="width:${lv.share * 100}%"></i></div></section>
+<section><h2>${lift ? `${nf(kg)} kg mit Kniebeugen bewegt` : 'Wie viel hebst du?'}</h2>
+${lift ? `<p>Das ist ${lift.have}.${lift.next ? ` Noch ${nf(lift.next.kg - kg)} kg bis zu: ${lift.next.name}.` : ''}</p>` : '<p>Steig einmal auf die Waage. Danach rechnet die App jede Kniebeuge in bewegte Kilos um, vom Klavier bis zur Lokomotive.</p>'}
+<div class="row"><small>Einmal pro Woche wiegen bringt ${C.POINTS.weighIn} Punkte, egal was sie anzeigt.</small><button class="go" data-act="weigh">Wiegen</button></div></section>
+<section><h2>Was dein Körper gerade macht</h2><ul class="list path">${C.BODY.map(([d, when, text], i) => `<li class="${d <= days ? 'done' : i === nextBody ? 'next' : ''}"><div><h3>${when}</h3><span class="soft">${text}</span></div></li>`).join('')}</ul><small>Durchschnittswerte nach WHO, bei dir kann es schneller oder langsamer gehen.</small></section>
+</div>`;
+}
+
+function tick() {
+  if (tab !== 'heute' || !$('c-main')) return;
+  const now = Date.now(), prep = C.isPrep(state, now);
+  const [a, b] = duration(prep ? state.settings.quitAt - now : now - C.smokeFreeSince(state));
+  $('c-main').textContent = a;
+  $('c-sub').textContent = `${b} ${prep ? 'bis zum Rauchstopp' : 'rauchfrei'}`.trim();
+}
+
+const voucher = (e) => `<li><div><h3>${esc(e.title)}</h3><small>Verdient am ${date(e.t)}</small></div><button class="pay" data-act="use" data-v="${esc(e.id)}">Eingelöst</button></li>`;
+
+function belohnung() {
+  const now = Date.now(), p = C.points(state, now), money = C.savings(state, now).money;
+  const open = state.events.filter((e) => e.type === 'redeem' && !e.used);
+  return `<div class="wrap"><section><h1>${nf(p.balance)} Punkte</h1><p class="soft">${C.POINTS.craving} pro Hieper plus ${C.POINTS.round} je Sportrunde, ${C.POINTS.day} für jeden rauchfreien Tag. Eine Zigarette kostet dich keine Punkte.</p></section>
+${open.length ? `<section><h2>Offene Gutscheine</h2><ul class="list">${open.map(voucher).join('')}</ul></section>` : ''}
+<section><div class="row"><h2>Belohnungen</h2><button data-act="reward">Neue anlegen</button></div>
+<ul class="list">${state.rewards.map((r) => `<li><div><h3>${esc(r.title)}</h3><small>${nf(r.cost)} Punkte${p.balance < r.cost ? `, noch ${nf(r.cost - p.balance)}` : ''}</small></div><button data-act="reward" data-v="${esc(r.id)}" aria-label="${esc(r.title)} bearbeiten">Ändern</button><button class="${p.balance >= r.cost ? 'pay' : ''}" data-act="redeem" data-v="${esc(r.id)}" ${p.balance < r.cost ? 'disabled' : ''}>Holen</button></li>`).join('') || '<li>Noch keine Belohnung angelegt.</li>'}</ul>
+<small>Tipp: Legt die Belohnungen zu zweit fest. Dann freut ihr euch beide drauf.</small></section>
+<section class="note"><h2>${euro(money)} nicht verraucht</h2><p>In einem Jahr wären das ${euro((state.settings.cigsPerDay * state.settings.packPrice / state.settings.packSize) * 365)}.</p></section>
+<section><h2>Abzeichen</h2><div class="badges">${C.badges(state, now).map((b) => `<div class="${b.done ? 'done' : ''}"><h3>${b.title}</h3><small>${b.text}</small></div>`).join('')}</div></section></div>`;
+}
+
+function verlauf() {
+  const now = Date.now(), st = C.stats(state), days = C.lastDays(state, now), max = Math.max(4, ...days.map((d) => d.won + d.smoked));
+  const sel = days.find((d) => d.key === chartDay) ?? days[days.length - 1];
+  const weights = state.events.filter((e) => e.type === 'weight');
+  const log = [...state.events].filter((e) => e.type !== 'redeem').reverse().slice(0, 30);
+  const best = Math.max(C.bestStreak(state), C.isPrep(state, now) ? 0 : (now - C.smokeFreeSince(state)) / C.DAY);
+  return `<div class="wrap"><section><h1>${st.total ? `${st.won} von ${st.total} Hiepern besiegt` : 'Noch kein Hieper besiegt'}</h1>
+<p>${st.total ? `Im Schnitt fällt er durch Bewegung von Stärke ${nf(st.before, 1)} auf ${nf(st.after, 1)}. ` : 'Sobald du den ersten geschafft hast, siehst du hier, wann er kommt und was hilft. '}Längste rauchfreie Zeit: ${duration(best * C.DAY).filter(Boolean).join(' ').replace(/\.$/, '')}.</p></section>
+<section><h2>Die letzten 14 Tage</h2><div class="legend"><span><i class="won"></i>Hieper besiegt</span><span><i class="smoked"></i>Geraucht</span></div>
+<div class="chart">${days.map((d) => `<button data-act="day" data-v="${d.key}" class="${d === sel ? 'on' : ''}" aria-label="${date(d.t)}: ${d.won} besiegt, ${d.smoked} geraucht" title="${date(d.t)}: ${d.won} besiegt, ${d.smoked} geraucht">${d.smoked ? `<i class="smoked" style="height:${(d.smoked / max) * 100}%"></i>` : ''}${d.won ? `<i class="won" style="height:${(d.won / max) * 100}%"></i>` : ''}</button>`).join('')}</div>
+<div class="axis"><small>${date(days[0].t)}</small><small>heute</small></div><p><b>${date(sel.t)}:</b> ${sel.won} besiegt, ${sel.smoked} geraucht</p></section>
+${st.triggers.length ? `<section><h2>Am häufigsten kommt er bei: ${st.triggers[0][0]}</h2><div class="bars">${st.triggers.map(([n, x]) => `<span>${esc(n)}</span><i style="width:${(x / st.triggers[0][1]) * 100}%"></i><b>${x}</b>`).join('')}</div></section>` : ''}
+${weights.length ? `<section><h2>Waage</h2>${state.settings.hideWeight ? `<p>${weights.length} Mal gewogen. Die Werte sind ausgeblendet.</p>` : `<p>Zuletzt ${nf(weights.at(-1).kg, 1)} kg am ${date(weights.at(-1).t)}${weights.length > 1 ? `, zuerst ${nf(weights[0].kg, 1)} kg am ${date(weights[0].t)}` : ''}.</p>`}<p class="soft">Ein paar Kilo mehr nach dem Rauchstopp sind normal. Erst rauchfrei werden, alles andere hat Zeit.</p></section>` : ''}
+<section><h2>Einträge</h2><ul class="list">${log.map((e) => `<li><div><h3>${entryTitle(e)}</h3><small>${new Date(e.t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div><button data-act="del" data-v="${esc(e.id)}" aria-label="Eintrag löschen">Löschen</button></li>`).join('') || '<li>Hier stehen später deine letzten 30 Einträge.</li>'}</ul></section></div>`;
+}
+
+function entryTitle(e) {
+  if (e.type === 'smoke') return `Geraucht${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
+  if (e.type === 'weight') return state.settings.hideWeight ? 'Gewogen' : `Gewogen: ${nf(e.kg, 1)} kg`;
+  return `Hieper ${e.won ? 'besiegt' : 'nicht besiegt'}, ${Number(e.before)} auf ${Number(e.after)}${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
+}
+
+function mehr() {
+  const ble = hasBluetooth();
+  return `<div class="wrap"><h1>Mehr</h1>
+<section class="note"><h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp: <a href="tel:08008313131"><b>0800 8 31 31 31</b></a><br><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small></p>
+<p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p></section>
+<section><h2>Geräte</h2>
+<ul class="list"><li><div><h3>Körperwaage</h3><small>Renpho und baugleiche Modelle mit Bluetooth, oder von Hand eintragen</small></div><button class="go" data-act="weigh">Wiegen</button></li>
+<li><div><h3>Pulsgurt oder Uhr</h3><small>${pulse ? `Verbunden, ${pulse} Schläge pro Minute` : 'Alles, was den Bluetooth-Standard Herzfrequenz sendet. Zeigt den Puls beim Training.'}</small></div><button class="go" data-act="heart" ${ble ? '' : 'disabled'}>${dropHeart ? 'Trennen' : 'Verbinden'}</button></li>
+<li><div><h3>Handy als Zähler</h3><small>Zählt Kniebeugen und Hampelmänner mit. Den Schalter findest du in der Übung.</small></div></li></ul>
+${ble ? '' : `<p class="soft">${embedded ? 'In dieser Vorschau ist Bluetooth gesperrt.' : 'Dieser Browser kann kein Bluetooth.'} Es klappt mit Chrome auf Android oder am Computer. Auf dem iPhone geht es in Safari nicht, dort trägst du das Gewicht von Hand ein.</p>`}</section>
+<section><h2>Dein Profil</h2><form data-form="profile">${profileFields(state.settings)}
+<label class="check" for="f-hide"><input id="f-hide" name="hideWeight" type="checkbox" ${state.settings.hideWeight ? 'checked' : ''}><span>Gewicht nie anzeigen<br><small>Die Waage zählt trotzdem fürs Spiel.</small></span></label>
+<button class="go">Speichern</button></form></section>
+<section><h2>Deine Daten</h2><p class="soft">Alles liegt nur auf diesem Gerät. Beim Handywechsel nimmst du die Sicherung mit.</p>
+<div class="chips">${embedded ? '' : '<button class="go" data-act="export">Sicherung speichern</button>'}<button class="go" data-act="import">Sicherung laden</button><button class="go" data-act="reset">Alles löschen</button></div><input id="file" type="file" accept="application/json,.json" hidden></section></div>`;
+}
+
+/* ---------- Der Kampf ---------- */
+
+function openFight() {
+  fight = { step: 'start', trigger: '', place: state.settings.place, rounds: 0, squats: 0, used: [], log: [], startedAt: Date.now() };
+  drawFight();
+  $('fight').showModal();
+}
+const lvNow = () => C.level(C.points(state, Date.now()).earned).n;
+
+function nextChallenge() {
+  stopRound();
+  const recent = [...state.events.filter((e) => e.type === 'craving').flatMap((e) => e.challenges || []).slice(-3), ...fight.used].slice(-4);
+  const c = pick({ place: fight.place, gentle: state.settings.gentle, recent });
+  Object.assign(fight, { step: 'ready', c, goal: target(c, fight.now, lvNow()), done: 0 });
+  fight.used.push(c.id);
+}
+const chips = (act, map, on) => `<div class="chips">${map.map(([k, n]) => `<button data-act="${act}" data-v="${esc(k)}" aria-pressed="${k === on}">${esc(n)}</button>`).join('')}</div>`;
+const scale = (act) => `<div class="scale">${[1, 2, 3, 4, 5].map((n) => `<button data-act="${act}" data-v="${n}" aria-label="Stärke ${n} von 5">${n}</button>`).join('')}</div><div class="row"><small>kaum da</small><small>kaum auszuhalten</small></div>`;
+
+function drawFight() {
+  const f = fight, c = f.c;
+  const top = `<div class="top"><span>${['ready', 'go'].includes(f.step) ? `Runde ${f.rounds + 1}` : ''}</span>${f.step === 'end' ? '' : '<button class="quiet" data-act="abort">Abbrechen</button>'}</div>`;
+  const smoke = '<button class="link" data-act="smoke" style="color:inherit">Ich habe doch geraucht</button>';
+  const view = {
+    start: () => `<h1>Wie stark ist er?</h1><div class="stage slim">${monster('angry', 1)}</div><div>Wo bist du?${chips('place', Object.entries(PLACES), f.place)}</div><div>Was war los? <small>(freiwillig)</small>${chips('trigger', C.TRIGGERS.map((t) => [t, t]), f.trigger)}</div>${scale('strength')}`,
+    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p><div class="stage">${monster('angry', hp())}</div><button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
+    go: () => `<h2>${c.name}</h2><div class="stage" id="ring">${monster('angry', hp())}</div><div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
+${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederholung</button>${c.motion && !embedded ? `<button class="quiet" data-act="motion" ${f.motion ? 'disabled' : ''}>${f.motion ? 'Handy zählt mit' : 'Handy mitzählen lassen'}</button>` : ''}` : ''}
+<button class="quiet" data-act="finish">Übung fertig</button>`,
+    after: () => `<h1>Und jetzt? Wie stark ist er noch?</h1><div class="stage">${monster('dizzy', hp())}</div>${scale('check')}${smoke}`,
+    more: () => `<h1>Er wackelt, ist aber noch da.</h1><p>Hieper gehen meist nach wenigen Minuten von allein. Du hältst schon ${Math.max(1, Math.round((Date.now() - f.startedAt) / 60000))} Min. durch.</p><div class="stage">${monster('dizzy', hp())}</div><button class="big" data-act="again">Noch eine Runde</button><button class="quiet" data-act="win">Reicht, ich hab ihn im Griff</button>${smoke}`,
+    end: () => `<h1>Hieper besiegt.</h1><div class="stage">${monster('sleep', 0.45)}</div><p class="gain">+${f.gain} Punkte</p><p>Von Stärke ${f.before} auf ${f.now}. ${f.levelUp ? `Du bist jetzt Level ${f.levelUp.n}: ${f.levelUp.title}. ` : ''}${f.newBadges.length ? `Neues Abzeichen: ${f.newBadges.join(', ')}.` : 'Trink ein Glas Wasser.'}</p><button class="big" data-act="close">Weiter</button>`,
+  };
+  $('fight').innerHTML = `<div class="ring">${top}${view[f.step]()}</div>`;
+}
+const hp = () => {
+  const inRound = fight.goal && fight.step !== 'after' && fight.step !== 'more' ? fight.done / fight.goal : 0;
+  return Math.max(0.45, 1 - fight.rounds * 0.17 - inRound * 0.17);
+};
+
+let timer = null, stopMotion = null, wake = null;
+function stopRound() {
+  clearInterval(timer); timer = null;
+  stopMotion?.(); stopMotion = null;
+  wake?.release().catch(() => {}); wake = null;
+  if (fight) fight.motion = false;
+}
+function go() {
+  Object.assign(fight, { step: 'go', done: 0 });
+  drawFight();
+  navigator.wakeLock?.request('screen').then((w) => { if (fight?.step === 'go') wake = w; else w.release(); }).catch(() => {});
+  if (fight.c.unit !== 'secs') return;
+  const from = Date.now(); // Uhrzeit statt Zähler, damit es auch bei gesperrtem Display stimmt
+  timer = setInterval(() => { fight.done = Math.min(fight.goal, Math.floor((Date.now() - from) / 1000)); progress(); }, 250);
+}
+function progress() {
+  if (fight.done >= fight.goal) return roundDone();
+  $('n').textContent = fight.goal - fight.done;
+  $('n-sub').textContent = (fight.c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen') + (pulse ? `, Puls ${pulse}` : '');
+  $('ring').querySelector('.monster').style.setProperty('--s', hp().toFixed(3));
+}
+function rep() {
+  if (fight?.step !== 'go') return;
+  fight.done++;
+  buzz(20);
+  progress();
+  const r = $('ring');
+  if (r) { r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit'); }
+}
+function roundDone() {
+  stopRound();
+  buzz([60, 60, 120]);
+  if (fight.c.squats) fight.squats += fight.done;
+  if (fight.done >= fight.goal / 2) { fight.rounds++; fight.log.push(fight.c.id); }
+  fight.step = 'after';
+  drawFight();
+}
+function record(won) {
+  const f = fight;
+  return add({ type: 'craving', won, before: f.before, after: f.now, trigger: f.trigger, rounds: f.rounds, squats: f.squats, challenges: f.log, points: C.cravingPoints(f.rounds) });
+}
+function win() {
+  const before = lvNow(), had = new Set(C.badges(state, Date.now()).filter((b) => b.done).map((b) => b.title));
+  fight.gain = record(true).points;
+  const lv = C.level(C.points(state, Date.now()).earned);
+  fight.levelUp = lv.n > before ? lv : null;
+  fight.newBadges = C.badges(state, Date.now()).filter((b) => b.done && !had.has(b.title)).map((b) => b.title);
+  fight.step = 'end';
+  drawFight();
+}
+function closeFight() { stopRound(); fight = null; $('fight').close(); render(); }
+
+/* ---------- Eingabeblätter ---------- */
+
+function sheet(html) { $('sheet').innerHTML = html; if (!$('sheet').open) $('sheet').showModal(); }
+const cancel = '<button type="button" data-act="shut">Abbrechen</button>';
+
+function smokeSheet() {
+  sheet(`<form data-form="smoke"><h2>Kein Drama.</h2><p>Deine Punkte, dein Level und deine Belohnungen bleiben. Eine Zigarette ist ein Ausrutscher, kein Ende. Die rauchfreie Zeit beginnt neu.</p>
+<label for="s-trigger">Was war der Auslöser?<select id="s-trigger" name="trigger"><option value="">Weiß nicht</option>${C.TRIGGERS.map((t) => `<option ${fight?.trigger === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+<label for="s-when">Wann?<select id="s-when" name="ago"><option value="0">Gerade eben</option><option value="60">Vor einer Stunde</option><option value="180">Vor drei Stunden</option><option value="720">Vor zwölf Stunden</option></select></label>
+<div class="two">${cancel}<button class="go">Eintragen</button></div></form>`);
+}
+function rewardSheet(id) {
+  const r = state.rewards.find((x) => x.id === id);
+  sheet(`<form data-form="reward" data-id="${esc(id ?? '')}"><h2>${r ? 'Belohnung ändern' : 'Neue Belohnung'}</h2>
+<label for="r-title">Was gibt es?<input id="r-title" name="title" required maxlength="60" value="${esc(r?.title ?? '')}"></label>
+<label for="r-cost">Punkte<small>An einem harten Tag mit fünf besiegten Hiepern kommen etwa 100 zusammen.</small><input id="r-cost" name="cost" inputmode="numeric" required value="${r?.cost ?? 200}"></label>
+<div class="two">${r ? `<button type="button" data-act="delreward" data-v="${esc(id)}">Löschen</button>` : cancel}<button class="go">Speichern</button></div></form>`);
+}
+function weighSheet(kg) {
+  sheet(`<form data-form="weight"><h2>Wiegen</h2><p id="live">${hasBluetooth() ? 'Waage kurz antippen, damit sie aufwacht. Dann verbinden und barfuß draufsteigen. Die Renpho-App dabei schließen.' : 'Trag dein Gewicht von der Waage ein.'}</p>
+${hasBluetooth() ? '<button type="button" class="pay" data-act="scale">Mit Waage verbinden</button>' : ''}
+<label for="w-kg">Gewicht in kg<input id="w-kg" name="kg" ${state.settings.hideWeight ? 'type="password" autocomplete="off"' : ''} inputmode="decimal" required value="${kg ?? ''}"></label>
+<div class="two">${cancel}<button class="go">Speichern</button></div></form>`);
+}
+const confirmSheet = (title, text, act, label, v = '') => sheet(`<form><h2>${title}</h2><p>${text}</p><div class="two">${cancel}<button type="button" class="go" data-act="${act}" data-v="${esc(v)}">${label}</button></div></form>`);
+
+const bleError = (e) => { if (e.name !== 'NotFoundError') toast(e.name === 'NetworkError' ? 'Verbindung abgebrochen. Gerät aufwecken und nochmal versuchen.' : e.message); };
+
+/* ---------- Aktionen ---------- */
+
+const act = {
+  tab(v) { tab = v; render(); $('view').scrollTop = 0; },
+  fight: openFight,
+  smoke: smokeSheet,
+  day(v) { chartDay = Number(v); render(); },
+  place(v) { fight.place = v; state.settings.place = v; save(); drawFight(); },
+  trigger(v) { fight.trigger = fight.trigger === v ? '' : v; drawFight(); },
+  strength(v) { fight.before = fight.now = Number(v); nextChallenge(); drawFight(); },
+  swap() { nextChallenge(); drawFight(); },
+  go, rep,
+  finish: roundDone,
+  async motion() {
+    const f = fight;
+    try {
+      const stop = await startMotion(rep);
+      if (fight !== f || f.step !== 'go') return stop();
+      stopMotion = stop; f.motion = true; drawFight(); toast('Handy fest in der Hand vor die Brust halten.');
+    } catch (e) { toast(e.message); }
+  },
+  check(v) { fight.now = Number(v); if (fight.now >= 3 && fight.rounds < 3) { fight.step = 'more'; drawFight(); } else win(); },
+  again() { nextChallenge(); drawFight(); },
+  win,
+  abort() { closeFight(); },
+  close: closeFight,
+  shut() { $('sheet').close(); },
+  weigh: () => weighSheet(),
+  async scale(_, btn) {
+    btn.disabled = true;
+    dropScale?.();
+    const say = (t) => { if ($('live')) $('live').textContent = t; };
+    try {
+      say('Suche Waage …');
+      dropScale = await connectScale({
+        onReading({ kg, final }) {
+          if (!$('w-kg')) return;
+          say(final ? 'Fertig gemessen. Stimmt der Wert?' : state.settings.hideWeight ? 'Messe, bitte ruhig stehen …' : `${nf(kg, 1)} kg, bitte ruhig stehen …`);
+          if (final) { $('w-kg').value = nf(kg, 1); buzz(80); }
+        },
+        onClose() { dropScale = null; if (btn.isConnected) btn.disabled = false; },
+      });
+      if ($('w-kg') && !$('w-kg').value) say('Verbunden. Jetzt draufsteigen.');
+    } catch (e) { say('Nicht verbunden. Du kannst das Gewicht auch eintragen.'); btn.disabled = false; bleError(e); }
+  },
+  async heart() {
+    if (dropHeart) return dropHeart();
+    try {
+      dropHeart = await connectHeart({
+        onPulse(p) { pulse = p; },
+        onClose() { pulse = null; dropHeart = null; if (tab === 'mehr' && !fight) render(); },
+      });
+      toast('Pulsmesser verbunden.');
+      render();
+    } catch (e) { bleError(e); }
+  },
+  reward: (v) => rewardSheet(v),
+  delreward(v) { state.rewards = state.rewards.filter((r) => r.id !== v); save(); $('sheet').close(); render(); },
+  redeem(v) {
+    const r = state.rewards.find((x) => x.id === v);
+    confirmSheet(esc(r.title), `Für ${nf(r.cost)} Punkte holen? Du bekommst einen Gutschein, den du auf der Startseite findest.`, 'buy', 'Holen', v);
+  },
+  buy(v) {
+    const r = state.rewards.find((x) => x.id === v);
+    if (!r || C.points(state, Date.now()).balance < r.cost) return;
+    add({ type: 'redeem', rewardId: r.id, title: r.title, cost: r.cost, used: false });
+    $('sheet').close(); render(); toast('Verdient. Der Gutschein liegt auf der Startseite.');
+  },
+  use(v) { state.events.find((e) => e.id === v).used = true; save(); render(); toast('Eingelöst. Viel Spaß!'); },
+  del: (v) => confirmSheet('Eintrag löschen?', 'Punkte und Zeiten werden neu berechnet.', 'delyes', 'Löschen', v),
+  delyes(v) { state.events = state.events.filter((e) => e.id !== v); save(); $('sheet').close(); render(); },
+  export() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+    a.download = `hieper-sicherung-${C.dayKey(Date.now())}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  },
+  import: () => $('file').click(),
+  reset: () => confirmSheet('Wirklich alles löschen?', 'Punkte, Verlauf und Belohnungen sind dann weg. Das lässt sich nicht rückgängig machen.', 'resetyes', 'Alles löschen'),
+  resetyes() { state = C.newState(); save(); $('sheet').close(); tab = 'heute'; render(); },
+};
+
+const forms = {
+  profile(d) {
+    const s = { ...state.settings, name: d.name.trim(), gentle: 'gentle' in d };
+    if (state.settings.onboarded) s.hideWeight = 'hideWeight' in d;
+    for (const k of ['cigsPerDay', 'packPrice', 'packSize']) {
+      s[k] = parseNum(d[k]);
+      if (!(s[k] > 0 && s[k] < 1000)) return toast('Bitte prüf die Zahlen bei Zigaretten und Preis.');
+    }
+    s.quitAt = new Date(d.quitAt).getTime();
+    if (!Number.isFinite(s.quitAt)) return toast('Bitte gib einen Zeitpunkt für den Rauchstopp an.');
+    const first = !state.settings.onboarded;
+    state.settings = { ...s, onboarded: true };
+    save();
+    if (first) { tab = 'heute'; navigator.storage?.persist?.().catch(() => {}); }
+    render();
+    if (first) $('view').scrollTop = 0; else toast('Gespeichert.');
+  },
+  smoke(d) {
+    if (fight?.before) { if (!['end'].includes(fight.step)) record(false); }
+    add({ type: 'smoke', t: Date.now() - Number(d.ago) * 60000, trigger: d.trigger });
+    $('sheet').close();
+    if (fight) closeFight(); else render();
+    toast('Eingetragen. Der nächste Hieper gehört dir.');
+  },
+  reward(d, form) {
+    const cost = Math.round(parseNum(d.cost)), title = d.title.trim();
+    if (!title || !(cost > 0)) return toast('Bitte Titel und Punkte angeben.');
+    const r = state.rewards.find((x) => x.id === form.dataset.id);
+    if (r) Object.assign(r, { title, cost }); else state.rewards.push({ id: C.newId(), title, cost });
+    state.rewards.sort((a, b) => a.cost - b.cost);
+    save(); $('sheet').close(); render();
+  },
+  weight(d) {
+    const kg = parseNum(d.kg);
+    if (!(kg >= 20 && kg <= 250)) return toast('Bitte ein Gewicht zwischen 20 und 250 kg eingeben.');
+    const paid = C.paidWeighIns(state);
+    add({ type: 'weight', kg });
+    $('sheet').close(); render();
+    toast(C.paidWeighIns(state) > paid ? `Gewogen, +${C.POINTS.weighIn} Punkte.` : 'Gewogen. Punkte gibt es einmal pro Woche.');
+  },
+};
+
+addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) act[b.dataset.act](b.dataset.v, b);
+});
+addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  forms[f.dataset.form]?.(Object.fromEntries(new FormData(f)), f);
+});
+addEventListener('change', async (e) => {
+  if (e.target.id !== 'file' || !e.target.files[0]) return;
+  let next = null;
+  try { next = C.normalize(JSON.parse(await e.target.files[0].text())); } catch { /* unten gemeldet */ }
+  e.target.value = '';
+  if (!next) return toast('Das ist keine gültige Hieper-Sicherung.');
+  act.importyes = () => { state = next; save(); $('sheet').close(); render(); toast('Sicherung geladen.'); };
+  confirmSheet('Sicherung laden?', `Sie enthält ${next.events.length} Einträge und ersetzt alles, was jetzt in der App steht.`, 'importyes', 'Laden');
+});
+$('fight').addEventListener('cancel', (e) => { e.preventDefault(); closeFight(); });
+$('sheet').addEventListener('close', () => { dropScale?.(); dropScale = null; $('sheet').innerHTML = ''; });
+// Zweites Fenster derselben App: neuesten Stand übernehmen
+addEventListener('storage', (e) => { if (e.key === KEY && !fight) { state = load(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !fight && !$('sheet').open && tab === 'heute') render(); });
+
+render();
+setInterval(tick, 10000);
+if ('serviceWorker' in navigator && !embedded) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline-Modus nicht verfügbar', e));

@@ -1,0 +1,63 @@
+# Hieper
+
+Eine Web-App gegen Zigaretten. Kommt der Hieper, tippst du auf einen Knopf,
+machst eine kurze Sportrunde und schlägst ihn damit klein. Dafür gibt es Punkte,
+die du gegen echte, selbst festgelegte Belohnungen eintauschst.
+
+## Starten
+
+```
+npm start     # http://localhost:8080
+npm test      # Spiellogik und Geräteprotokolle, keine Pakete nötig
+```
+
+Es gibt keinen Build. Für das Handy muss der Ordner `hieper/` per **HTTPS**
+erreichbar sein, sonst sperrt der Browser Bluetooth, Bewegungssensor und
+Offline-Betrieb. Danach im Browser "Zum Startbildschirm" wählen.
+
+## Spielregeln
+
+- Besiegter Hieper: 10 Punkte plus 5 je Sportrunde (höchstens 3 Runden)
+- Rauchfreier Kalendertag: 25 Punkte
+- Wiegen: 15 Punkte, einmal pro Woche, unabhängig vom Ergebnis
+- Eine Zigarette setzt die rauchfreie Zeit zurück, kostet aber nie Punkte
+- Vor dem Rauchstopp läuft ein Countdown, besiegte Hieper zählen schon
+
+Abnehmen wird absichtlich nicht belohnt. Die Waage dient dem Spiel: Aus dem
+Gewicht und den Kniebeugen berechnet die App die bewegten Kilos.
+
+## Geräte
+
+| Gerät | Technik | Android Chrome | iPhone Safari |
+|---|---|---|---|
+| Renpho und baugleiche Waagen | Web Bluetooth | ja | nein, Wert von Hand |
+| Pulsgurt (Standard Heart Rate) | Web Bluetooth | ja | nein |
+| Handy als Zähler | Bewegungssensor | ja | ja, nach Erlaubnis |
+
+Unterstützte Waagen: QN-Familie (Name `QN-Scale` oder `Renpho-Scale`, Dienst
+FFE0 oder FFF0) und 55AA-Familie (Dienst 1A10). Renpho dokumentiert das nicht
+offiziell, der Paketaufbau ist durch das Projekt
+[openScale](https://github.com/oliexdev/openScale) bekannt.
+**Stand jetzt nur mit simulierten Paketen getestet, nicht mit echten Geräten.**
+Auch die Schwelle des Bewegungszählers (`RepCounter`) braucht einen Praxistest.
+
+## Aufbau
+
+- `js/core.js` Punkte, Level, Ersparnis, Abzeichen (ohne DOM)
+- `js/challenges.js` Übungen, hier lassen sich neue ergänzen
+- `js/devices.js` Waage, Puls, Bewegungssensor
+- `js/monster.js` die Figur
+- `js/app.js` Oberfläche
+- `sw.js` Offline-Betrieb, neue Dateien dort in `FILES` eintragen
+
+Alle Daten liegen nur im Browser des Geräts (localStorage). Es gibt kein Konto
+und keinen Server. Sichern und Umziehen geht unter "Mehr".
+
+## Quellen
+
+- Sport senkt akutes Rauchverlangen: [Haasova u. a. 2013](https://pubmed.ncbi.nlm.nih.gov/22861822/)
+- Körperliche Erholung: [WHO](https://www.who.int/news-room/q-a-detail/health-benefits-of-smoking-cessation)
+- Beratungstelefon: [BIÖG](https://www.bioeg.de/fileadmin/user_upload/PDF/medienservice/Themendossier_Rauchstopp_2025_BIOEG.pdf)
+
+Schrift: Rubik, SIL Open Font License (`fonts/OFL.txt`).
+Die App ersetzt keine medizinische Beratung.

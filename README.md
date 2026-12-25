@@ -5,6 +5,9 @@ sich geschlossenes Browser-Spiel: Erledige Haushaltsaufgaben, sammle
 **Erfahrung** und **Münzen**, steige im **Level** auf und werde zum Helden
 deines Zuhauses.
 
+> Im Ordner [`hieper/`](hieper/README.md) liegt eine zweite, eigenständige App:
+> ein Rauchstopp-Spiel, das Hieper mit kurzen Sportrunden bekämpft.
+
 ## Schnellstart
 
 Es wird kein Server und keine Installation benötigt – einfach die Datei
