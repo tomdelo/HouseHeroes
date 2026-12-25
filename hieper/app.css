@@ -168,6 +168,7 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--bg)}
 .coach>canvas{z-index:1;position:absolute;inset:8px 0 0;width:100%;height:calc(100% - 8px)}
 .coach:has(.mini){background:radial-gradient(circle at calc(100% - 74px) 70px,var(--field) 10px,color-mix(in srgb,var(--field) 55%,#f4eef8) 80px,#f4eef8 150px)}
 .coach .mini{position:absolute;right:8px;top:4px;width:132px;height:min(132px,58%)}
+@media(prefers-reduced-motion:reduce){.coach:has(.mini){background:#f4eef8}.coach .mini{right:calc(50% - 32px);top:2px;width:64px;height:64px}} /* zwei Haltungen nebeneinander brauchen den Platz */
 .cue{font-weight:700;text-align:center;min-height:1.5em}
 #sheet .coach{height:min(38vh,300px);margin:12px 0}#sheet .cue+p{margin:6px 0 14px}
 .moves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}

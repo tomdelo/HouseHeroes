@@ -3,9 +3,12 @@
 // Jede Übung besteht aus Haltungen (Keyframes). Angegeben werden nur Hüfte,
 // Neigung, Füße und Hände, Knie und Ellbogen rechnet joint() aus. So bleiben alle
 // Gliedmaßen gleich lang und die Proportionen natürlich. scene() liefert einfache Formen (Linien, Kreise,
-// Flächen), die Handy und Uhr nur noch zeichnen müssen.
+// Flächen) für die Umgebung. Die Person selbst zeichnet person.js räumlich, die flache Fassung hier springt ein,
+// solange das nicht bereit ist oder das Gerät kein WebGL kann.
 //
 // Koordinaten: Bühne 240 x 215, Boden bei y = 199, Knöchel im Stand bei y = 194.
+import { EDGE, trainer } from './person.js';
+
 export const W = 240, H = 215, GROUND = 199;
 export const BONES = { torso: 47, thigh: 36, shin: 36, upper: 26, fore: 26 };
 
@@ -179,6 +182,7 @@ export function scene(id, t) {
   }
   if (m.chair) { line(PROP2, 5, [73, 104], [73, GROUND - 2]); line(PROP2, 5, [73, 168], [112, 168]); line(PROP2, 5, [110, 168], [110, GROUND - 2]); }
 
+  const before = out.length; let glass = [], glassAt = 0;
   /* Bausteine */
   // Körperteil von a nach b. profile: [Stelle 0..1, Radius hinten, Radius vorn]. Die hintere Seite liegt im Schatten.
   const part = (a, b, profile, color, shade) => {
@@ -304,16 +308,17 @@ export function scene(id, t) {
   } else {
     arm(k.fS, k.fArm, false, m.farHand ?? m.hand); leg(k.fH, k.fLeg, false);
     tail(); neckPart(); trunk(); leg(k.nH, k.nLeg, true); drawHead();
-    if (m.glass) {
+    if (m.glass) { glassAt = out.length;
       const lift = p.at < 1 ? p.at : 2 - p.at, a = -68 * lift, g = plus(k.nArm.end, [3.5, 0]);
       const q = (x, y) => plus(g, [x * Math.cos(a * rad) - y * Math.sin(a * rad), x * Math.sin(a * rad) + y * Math.cos(a * rad)]);
       const level = -4 + lift * 3;
       poly('#cfe3ee', q(-6, -11), q(6, -11), q(4.8, 8), q(-4.8, 8)); poly(WATER, q(-5.4, level + lift * 5), q(5.4, level - lift * 5), q(4.4, 7), q(-4.4, 7));
-      line('#9dbccc', 0.9, q(-6, -11), q(-4.8, 8), q(4.8, 8), q(6, -11)); line('#ffffff', 0.9, q(3.6, -8), q(3, 4));
+      line('#9dbccc', 0.9, q(-6, -11), q(-4.8, 8), q(4.8, 8), q(6, -11)); line('#ffffff', 0.9, q(3.6, -8), q(3, 4)); glass = out.slice(glassAt).map(zoom);
     }
     arm(k.nS, k.nArm, true, m.hand);
   }
 
+  const after = out.length;
   /* Hinweise */
   if (m.squeeze && p.at === 0) for (const s of [-1, 1]) { const x = 120 + s * 46; line(MOVE, 5, [x + s * 15, 98], [x, 98]); line(MOVE, 5, [x + s * 7, 91], [x, 98], [x + s * 7, 105]); }
   if (m.notes) for (const [x, y, o] of [[38, 70, 0], [202, 56, 0.5]]) { const dy = Math.sin((p.phase + o) * Math.PI * 2) * 8; dot(MOVE, [x, y + dy], 5); line(MOVE, 3, [x + 4, y + dy], [x + 4, y - 18 + dy], [x + 11, y - 14 + dy]); }
@@ -325,11 +330,12 @@ export function scene(id, t) {
     const inhale = p.at >= 1 || p.at === 0, q = inhale ? 1 - (p.at === 0 ? 1 : p.at - 1) : p.at;
     for (const [x, y, r] of [[-26, 8, 3.5], [-40, 0, 5], [-56, 7, 7]]) if (q > 0.03) dot(PROP2, [head[0] + x * (0.45 + q * 0.75), head[1] + 6 + y * q], Math.max(0.5, r * q));
   }
-  return { shapes: out.map(zoom), cap: p.cap };
+  return { shapes: out.map(zoom), cap: p.cap, before, after, glass };
 }
 
 // Vergrößert alles um den Fußpunkt, damit die Person die Bühne füllt
-const Z = 1.14, zx = (x) => 120 + (x - 120) * Z, zy = (y) => GROUND + (y - GROUND) * Z;
+export const Z = 1.14;
+const zx = (x) => 120 + (x - 120) * Z, zy = (y) => GROUND + (y - GROUND) * Z;
 function zoom([type, color, ...v]) {
   if (type === 'c') return [type, color, zx(v[0]), zy(v[1]), v[2] * Z];
   const xy = (list) => list.map((x, i) => (i % 2 ? zy(x) : zx(x)));
@@ -361,10 +367,24 @@ export function paint(ctx, shapes) {
 export function play(canvas, id, onCaption) {
   const ctx = canvas.getContext('2d'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const from = performance.now() - (MOVES[id].start ?? 0);
-  let last;
-  const draw = (t, x, scale) => { ctx.save(); ctx.translate(x, 0); ctx.scale(scale, scale); if (still) { ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); } const s = scene(id, t); paint(ctx, s.shapes); ctx.restore(); return s.cap; };
-  const frame = () => {
+  let last, drawn = 0, fine = 1.6, slow = 0, count = 0, stalls = 0;
+  const draw = (t, x, scale) => { ctx.save(); ctx.translate(x, 0); ctx.scale(scale, scale); if (still) { ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); } const s = scene(id, t), who = trainer();
+    if (who) { // Umgebung, Trainerin, dann was davor liegt
+      const px = Math.min(scale, (fine * scale) / devicePixelRatio);
+      paint(ctx, s.shapes.slice(0, s.before));
+      who.draw(id, t, px, Z); ctx.drawImage(who.canvas, -EDGE, -EDGE, who.canvas.width / px, who.canvas.height / px);
+      paint(ctx, [...s.glass, ...s.shapes.slice(s.after)]);
+    } else paint(ctx, s.shapes);
+    ctx.restore(); return s.cap; };
+  const frame = (now) => {
     if (!canvas.isConnected || !canvas.clientWidth) return; // weg oder Dialog zu
+    if (!still) { // 30 Bilder je Sekunde reichen und sparen Akku. Ist das Gerät zu langsam, wird es etwas gröber.
+      const gap = now - drawn;
+      if (gap < 29) return requestAnimationFrame(frame);
+      if (drawn && gap > 150 && ++stalls === 5) trainer()?.quit(); // viel zu langsam, dann lieber die flache Zeichnung
+      if (gap < 1500) { slow += gap; if (++count === 15 || slow > 1500) { if (slow / count > 48) { if (fine > 0.9) fine *= 0.8; else trainer()?.quit(); } slow = count = 0; } }
+      drawn = now;
+    }
     const w = Math.round(canvas.clientWidth * devicePixelRatio), h = Math.round(canvas.clientHeight * devicePixelRatio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     ctx.clearRect(0, 0, w, h);
@@ -375,6 +395,7 @@ export function play(canvas, id, onCaption) {
       ctx.translate(0, (h - H * scale) / 2);
       draw(time(other), w / 2 - W * scale, scale); draw(time(key), w / 2, scale); ctx.setTransform(1, 0, 0, 1, 0, 0);
       onCaption?.(frames[key].cap);
+      if (!trainer() && ++count < 40) setTimeout(frame, 100); // sobald sie fertig ist, ersetzt sie die Zeichnung
       if (id === last) return; last = id;
       new ResizeObserver(frame).observe(canvas);
       return;

@@ -91,7 +91,8 @@ Tagesaufgaben müssen immer ohne Sport, Essen und Hieper machbar sein.
 
 ## Übungen vorführen
 
-`js/figure.js` enthält die gezeichnete Person mit allen Bewegungen. Nach Änderungen
+`js/figure.js` enthält alle Bewegungen der Trainerin, `js/person.js` macht daraus einen räumlichen
+Körper mit Licht und Schatten (WebGL). Nach Änderungen
 daran einmal `node tools/export-wear.mjs` ausführen, damit die Uhr dieselben
 Bewegungen zeigt. Ein Test erinnert daran.
 

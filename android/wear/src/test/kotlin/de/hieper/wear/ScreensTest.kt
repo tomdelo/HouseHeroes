@@ -1,6 +1,7 @@
 package de.hieper.wear
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
@@ -77,7 +78,10 @@ class ScreensTest {
         val assets = rule.activity.assets
         for (e in Training.all) {
             val demo = Demo.parse(assets.open("moves/${e.id}.txt").bufferedReader().use { it.readText() })
-            for (t in 0L..20_000L step 170) assertTrue(e.id, demo.at(t).size > 20 && demo.caption(t).isNotBlank())
+            for (t in 0L..20_000L step 170) assertTrue(e.id, demo.caption(t).isNotBlank())
+            val sheet = assets.open("moves/${e.id}.webp").use { BitmapFactory.decodeStream(it) }
+            assertEquals(e.id, 0, sheet.width % demo.columns + sheet.height % demo.rows)
+            assertTrue(e.id, demo.size > 10)
         }
         fight = Fight(step = Step.Ready(Training.all.first { it.id == "breath" }, 90), after = 3)
         show(); shot("10-atmen")

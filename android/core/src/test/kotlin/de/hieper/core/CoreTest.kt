@@ -70,12 +70,11 @@ class FightTest {
 }
 
 class DemoTest {
-    private val demo = Demo.parse("100\nRunter\tl ff0000 4 0 0 10 10;c 00ff00 0 0 5\nHoch\tl ff0000 4 0 0 20 10;c 00ff00 90 0 5\n")
+    private val demo = Demo.parse("100 2 abc\nRunter\nHoch\nHoch\n")
 
-    @Test fun `Zwischen zwei Bildern wird weich überblendet, Sprünge nicht`() {
-        val s = demo.at(50)
-        assertEquals(15f, s[0].v[3]); assertEquals(0f, s[1].v[0])
-        assertEquals(0xFFFF0000.toInt(), s[0].color)
-        assertEquals("Hoch", demo.caption(150)); assertEquals("Runter", demo.caption(200))
+    @Test fun `Bild und Ansage folgen der Zeit und beginnen von vorn`() {
+        assertEquals(listOf(0, 1, 2, 0), listOf(50L, 150L, 299L, 300L).map(demo::index))
+        assertEquals("Hoch", demo.caption(150)); assertEquals("Runter", demo.caption(301))
+        assertEquals(2, demo.rows)
     }
 }

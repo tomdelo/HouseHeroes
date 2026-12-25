@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { MOVES, BONES, GROUND, W, H, cycle, pose, scene, skeleton } from '../js/figure.js';
 import { CHALLENGES } from '../js/challenges.js';
 import { TARGET, WATCH, encode } from '../tools/export-wear.mjs';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { rig } from '../js/person.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const times = (id, n = 80) => Array.from({ length: n }, (_, i) => (i / n) * cycle(id));
@@ -48,7 +49,14 @@ test('Atmen: genau 4 Sekunden ein und 6 aus', () => {
 });
 
 test('Uhr: Vorführungen sind auf dem Stand von figure.js', () => {
+  for (const id of WATCH) assert.ok(statSync(new URL(`${id}.webp`, TARGET)).size > 20000, id);
   for (const id of WATCH) assert.equal(readFileSync(new URL(`${id}.txt`, TARGET), 'utf8'), encode(id), `${id}: bitte "node tools/export-wear.mjs" ausführen`);
+});
+
+test('Räumliche Haltung: gültige Zahlen, Hände vor dem Körper statt darin', () => {
+  const flat = (o) => (typeof o === 'object' ? Object.values(o).flatMap(flat) : [Number(o)]);
+  for (const id of Object.keys(MOVES)) for (const t of times(id, 20)) assert.ok(flat(rig(id, t)).every(Number.isFinite), id);
+  for (const id of ['press', 'breath']) for (const l of Object.values(rig(id, 6500).limbs)) assert.ok(l.hand[2] > 9, id);
 });
 
 test('Formen enthalten nur gültige Zahlen', () => {

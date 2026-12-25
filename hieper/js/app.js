@@ -1,6 +1,7 @@
 import * as C from './core.js';
 import { CHALLENGES, PLACES, pick, target } from './challenges.js';
 import { play } from './figure.js';
+import { trainer } from './person.js';
 import * as S from './streak.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
@@ -698,3 +699,4 @@ window.hieperBack = () => {
   else return false;
   return true;
 };
+setTimeout(trainer, 1500); // die Trainerin schon vorbereiten, bevor sie gebraucht wird

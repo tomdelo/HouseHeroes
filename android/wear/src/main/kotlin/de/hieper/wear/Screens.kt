@@ -1,5 +1,6 @@
 package de.hieper.wear
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -8,9 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -123,35 +122,17 @@ private val Smoke = Color(0xFFF4EEF8)
     }
 }
 
-/** Macht die Übung vor. Die Bilder kommen aus hieper/js/figure.js, siehe hieper/tools/export-wear.mjs. */
+/** Macht die Übung vor. Die Bilderfolge stammt vom Handy, siehe hieper/tools/export-wear.mjs. */
 @Composable private fun Coach(e: Exercise, height: Dp, caption: Boolean) {
     val assets = LocalContext.current.assets
     val demo = remember(e.id) { Demo.parse(assets.open("moves/${e.id}.txt").bufferedReader().use { it.readText() }) }
+    val sheet = remember(e.id) { assets.open("moves/${e.id}.webp").use { BitmapFactory.decodeStream(it) }.asImageBitmap() }
     var t by remember(e.id) { mutableLongStateOf(0L) }
     LaunchedEffect(e.id) { val from = withInfiniteAnimationFrameMillis { it }; while (true) withInfiniteAnimationFrameMillis { t = it - from } }
     Canvas(Modifier.size(height * 240f / 215f, height).clip(RoundedCornerShape(22.dp)).background(Smoke).semantics { contentDescription = "Vorführung ${e.name}. ${e.hint}" }) {
-        val k = size.height / 215f
-        for (s in demo.at(t)) {
-            val color = Color(s.color)
-            val v = s.v
-            if (s.type == 'c') { drawCircle(color, v[2] * k, Offset(v[0] * k, v[1] * k)); continue }
-            val from = if (s.type == 'l') 1 else 0
-            val path = Path().apply {
-                moveTo(v[from] * k, v[from + 1] * k)
-                if (s.type == 's') { // weich durch alle Punkte, wie paint() in figure.js
-                    val n = v.size / 2
-                    fun x(i: Int) = v[(i + n) % n * 2] * k
-                    fun y(i: Int) = v[(i + n) % n * 2 + 1] * k
-                    for (i in 0 until n) cubicTo(
-                        x(i) + (x(i + 1) - x(i - 1)) / 6, y(i) + (y(i + 1) - y(i - 1)) / 6,
-                        x(i + 1) - (x(i + 2) - x(i)) / 6, y(i + 1) - (y(i + 2) - y(i)) / 6, x(i + 1), y(i + 1),
-                    )
-                    return@apply
-                }
-                for (i in from + 2 until v.size step 2) lineTo(v[i] * k, v[i + 1] * k)
-            }
-            if (s.type == 'l') drawPath(path, color, style = Stroke(v[0] * k, cap = StrokeCap.Round, join = StrokeJoin.Round)) else drawPath(path, color)
-        }
+        val i = demo.index(t)
+        val part = IntSize(sheet.width / demo.columns, sheet.height / demo.rows)
+        drawImage(sheet, IntOffset(i % demo.columns * part.width, i / demo.columns * part.height), part, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
     }
     val text by remember(e.id) { derivedStateOf { demo.caption(t) } }
     if (caption) Body(text)
