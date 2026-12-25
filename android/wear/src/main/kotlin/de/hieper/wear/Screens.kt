@@ -20,6 +20,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.wear.compose.material3.*
 import de.hieper.core.*
 
@@ -155,10 +160,17 @@ private val Smoke = Color(0xFFF4EEF8)
 @Composable private fun Title(t: String, size: Int = 22) = Text(t, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
 @Composable private fun Body(t: String) = Text(t, fontSize = 14.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
 
-@Composable private fun Pill(t: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = LocalLook.current.act, contentColor = LocalLook.current.onAct)) {
+/** Gibt beim Drücken nach und wabbelt beim Loslassen, wie press.js auf dem Handy. */
+@Composable private fun Gummi(onClick: () -> Unit, colors: ButtonColors, content: @Composable RowScope.() -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    val down by touch.collectIsPressedAsState()
+    val flat by animateFloatAsState(if (down) 1f else 0f, if (down) tween(80) else spring(0.28f, 420f), label = "gummi")
+    Button(onClick, Modifier.fillMaxWidth().graphicsLayer { scaleX = 1 + 0.05f * flat; scaleY = 1 - 0.15f * flat; transformOrigin = TransformOrigin(0.5f, 1f) }, colors = colors, interactionSource = touch, content = content)
+}
+@Composable private fun Pill(t: String, onClick: () -> Unit) = Gummi(onClick, ButtonDefaults.buttonColors(containerColor = LocalLook.current.act, contentColor = LocalLook.current.onAct)) {
     Text(t, Modifier.fillMaxWidth(), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
 }
-@Composable private fun Quiet(t: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = LocalLook.current.dark, contentColor = Color.White)) {
+@Composable private fun Quiet(t: String, onClick: () -> Unit) = Gummi(onClick, ButtonDefaults.buttonColors(containerColor = LocalLook.current.dark, contentColor = Color.White)) {
     Text(t, Modifier.fillMaxWidth(), fontSize = 14.sp, textAlign = TextAlign.Center)
 }
 

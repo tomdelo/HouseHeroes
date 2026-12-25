@@ -67,6 +67,8 @@ Blinzeln und Einfälle ohne Zutun. `zone()` ordnet Berührungen einer Stelle zu,
 legt Stimmung und Sätze fest. Bei reduzierter Bewegung wechselt nur das Gesicht. Während
 der Zuckerprüfung bleibt er absichtlich ruhig.
 
+`js/press.js` gibt allen Knöpfen den Gummi-Effekt, ohne dass sie etwas dafür brauchen.
+
 Die Farbwelten stehen in `app.css` als `[data-look=...]`, jeweils hell und dunkel. Neue
 Welten auch in `LOOKS` (`js/core.js`) und in `Looks` der Uhr (`Screens.kt`) eintragen.
 Die Tests prüfen Lesbarkeit und ob Uhr und Handy übereinstimmen.

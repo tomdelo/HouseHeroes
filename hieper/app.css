@@ -30,7 +30,7 @@ main:focus{outline:0}
 main{flex:1;overflow-y:auto;overflow-x:clip}
 small,.soft{color:var(--soft);font-size:14px}
 .big{background:var(--act);color:var(--on-act);font-size:21px;font-weight:800;min-height:68px;width:100%;border-radius:20px;box-shadow:0 5px 0 var(--act2)}
-.big:active{transform:translateY(4px);box-shadow:0 1px 0 var(--act2)}
+.big:active{box-shadow:0 2px 0 var(--act2)}
 .link{background:none;text-decoration:underline;text-underline-offset:3px;font-weight:500}
 .wrap{max-width:680px;margin:0 auto;padding:24px max(18px,env(safe-area-inset-right)) 32px max(18px,env(safe-area-inset-left));display:grid;gap:28px}
 section{display:grid;gap:12px}
@@ -165,7 +165,7 @@ input,select{width:100%;min-height:48px;border:2px solid var(--line);border-radi
 .welcome{background:linear-gradient(var(--field) 20%,var(--field2));color:var(--on-field);padding:max(24px,env(safe-area-inset-top)) 18px 0;display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:end;gap:8px}
 .welcome>div{padding-bottom:24px}.welcome .monster{height:170px}
 
-nav{display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+nav{overflow-x:clip;display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
 nav[hidden]{display:none}
 nav button{flex:1;background:none;border-radius:0;padding:8px 2px;min-height:58px;font-size:13px;display:grid;justify-items:center;gap:2px;color:var(--soft)}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}

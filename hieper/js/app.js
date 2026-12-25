@@ -5,6 +5,7 @@ import * as S from './streak.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
 import { live } from './mascot.js';
+import { gummi } from './press.js';
 import { native } from './native.js';
 
 const KEY = 'hieper.v1';
@@ -655,6 +656,7 @@ addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (b && !b.disabled) act[b.dataset.act](b.dataset.v, b);
 });
+gummi(buzz);
 addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
