@@ -1,5 +1,6 @@
 // Übungen. unit 'reps' zählt Wiederholungen, 'secs' läuft auf Zeit.
 // places: home = zu Hause, out = unterwegs, quiet = leise und unauffällig.
+// calm: keine Anstrengung, für Diabetes-Modus bei zu niedrigem oder hohem Zucker.
 // gentle: ohne Sprünge und tiefe Kniebeugung. motion: Handy kann mitzählen.
 export const PLACES = { home: 'Zu Hause', out: 'Unterwegs', quiet: 'Leise, im Büro' };
 
@@ -18,16 +19,18 @@ export const CHALLENGES = [
   { id: 'sprint', name: 'Bis zur Laterne', unit: 'secs', n: 90, places: ['out'], how: 'Locker traben bis zur nächsten Laterne, gehen bis zur übernächsten. Im Wechsel.' },
   { id: 'press', name: 'Handflächen drücken', unit: 'secs', n: 40, places: ['out', 'quiet'], gentle: true, how: 'Handflächen vor der Brust fest gegeneinander drücken. Weiteratmen, nicht pressen.' },
   { id: 'legs', name: 'Beine strecken im Sitzen', unit: 'reps', n: 20, places: ['quiet'], gentle: true, how: 'Aufrecht sitzen, abwechselnd ein Bein strecken, kurz halten, ab.' },
-  { id: 'breath', name: 'Lang ausatmen', unit: 'secs', n: 90, places: ['out', 'quiet'], gentle: true, how: 'Vier Sekunden ein, sechs Sekunden aus. Wie Rauchen, nur ohne Rauch.' },
+  { id: 'breath', name: 'Lang ausatmen', unit: 'secs', n: 90, places: ['out', 'quiet'], gentle: true, calm: true, how: 'Vier Sekunden ein, sechs Sekunden aus. Wie Rauchen, nur ohne Rauch.' },
+  { id: 'water', name: 'Wasser trinken', unit: 'secs', n: 60, places: [], gentle: true, calm: true, how: 'Ein großes Glas in kleinen Schlucken. Hinsetzen, Schultern locker.' },
 ];
 
-export function pool({ place, gentle }) {
+export function pool({ place, gentle, calm = false }) {
+  if (calm) return CHALLENGES.filter((c) => c.calm);
   return CHALLENGES.filter((c) => c.places.includes(place) && (!gentle || c.gentle));
 }
 
 // Meidet die zuletzt gemachten Übungen, solange es Alternativen gibt.
-export function pick({ place, gentle, recent = [], random = Math.random }) {
-  const all = pool({ place, gentle });
+export function pick({ place, gentle, calm = false, recent = [], random = Math.random }) {
+  const all = pool({ place, gentle, calm });
   const fresh = all.filter((c) => !recent.includes(c.id));
   const from = fresh.length ? fresh : all.filter((c) => c.id !== recent[recent.length - 1]);
   const list = from.length ? from : all;

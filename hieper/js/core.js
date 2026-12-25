@@ -11,7 +11,7 @@ export function newState() {
     v: 1,
     settings: {
       name: '', cigsPerDay: 20, packPrice: 8.5, packSize: 20, quitAt: null,
-      gentle: false, hideWeight: false, place: 'home', onboarded: false,
+      gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', onboarded: false,
     },
     events: [],
     rewards: [
@@ -23,6 +23,9 @@ export function newState() {
   };
 }
 
+// Grenzen für Sport bei Diabetes in mg/dl. Unter 70 beginnt die Unterzuckerung.
+export const validLimits = (low, high) => low >= 70 && low <= 180 && high > low && high <= 350;
+
 // Prüft gespeicherte oder importierte Daten und ergänzt fehlende Felder.
 export function normalize(raw) {
   if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.events) || !Array.isArray(raw.rewards)) return null;
@@ -32,6 +35,8 @@ export function normalize(raw) {
     s[k] = Number(s[k]);
     if (!(s[k] > 0)) s[k] = base.settings[k];
   }
+  for (const k of ['sugarLow', 'sugarHigh']) s[k] = Number(s[k]);
+  if (!validLimits(s.sugarLow, s.sugarHigh)) Object.assign(s, { sugarLow: 100, sugarHigh: 250 });
   s.quitAt = Number.isFinite(s.quitAt) ? s.quitAt : null;
   if (s.quitAt === null) s.onboarded = false;
   s.name = String(s.name ?? '').slice(0, 40);

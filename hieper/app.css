@@ -80,6 +80,7 @@ label{display:grid;gap:6px;font-weight:600}label small{font-weight:400}
 input,select{width:100%;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);font-size:16px}
 .check{grid-template-columns:auto 1fr;align-items:center;gap:12px}.check input{width:24px;min-height:24px;height:24px;accent-color:var(--won)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.limits{display:none}form:has(#f-diabetes:checked) .limits{display:grid}
 .welcome{background:var(--field);color:var(--on-field);padding:max(24px,env(safe-area-inset-top)) 18px 0;display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:end;gap:8px}
 .welcome>div{padding-bottom:24px}.welcome .monster{height:170px}
 

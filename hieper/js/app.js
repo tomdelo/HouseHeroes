@@ -70,7 +70,10 @@ function profileFields(s) {
 <div class="two"><label for="f-price">Preis pro Packung<input id="f-price" name="packPrice" inputmode="decimal" required value="${nf(s.packPrice, 2)}"></label>
 <label for="f-size">Stück pro Packung<input id="f-size" name="packSize" inputmode="numeric" required value="${s.packSize}"></label></div>
 <label for="f-quit">Dein Rauchstopp<small>Liegt er in der Zukunft, übst du bis dahin schon mal Hieper besiegen.</small><input id="f-quit" name="quitAt" type="datetime-local" required value="${localInput(s.quitAt ?? Date.now())}"></label>
-<label class="check" for="f-gentle"><input id="f-gentle" name="gentle" type="checkbox" ${s.gentle ? 'checked' : ''}><span>Nur gelenkschonende Übungen<br><small>Ohne Sprünge und tiefe Kniebeugen.</small></span></label>`;
+<label class="check" for="f-gentle"><input id="f-gentle" name="gentle" type="checkbox" ${s.gentle ? 'checked' : ''}><span>Nur gelenkschonende Übungen<br><small>Ohne Sprünge und tiefe Kniebeugen.</small></span></label>
+<label class="check" for="f-diabetes"><input id="f-diabetes" name="diabetes" type="checkbox" ${s.diabetes ? 'checked' : ''}><span>Ich habe Diabetes<br><small>Vor jeder Sportrunde fragt die App nach deinem Zucker.</small></span></label>
+<div class="limits note"><div class="two"><label for="f-low">Kein Sport unter<input id="f-low" name="sugarLow" inputmode="numeric" value="${s.sugarLow}"></label><label for="f-high">Kein Sport über<input id="f-high" name="sugarHigh" inputmode="numeric" value="${s.sugarHigh}"></label></div>
+<small>In mg/dl. 100 und 250 sind gängige Warnschwellen. Trag die Grenzen ein, die du mit deinem Diabetesteam besprochen hast. Sprich dort auch den Rauchstopp an, dein Insulinbedarf kann sich dadurch ändern.</small></div>`;
 }
 
 function welcome() {
@@ -187,7 +190,7 @@ const lvNow = () => C.level(C.points(state, Date.now()).earned).n;
 function nextChallenge() {
   stopRound();
   const recent = [...state.events.filter((e) => e.type === 'craving').flatMap((e) => e.challenges || []).slice(-3), ...fight.used].slice(-4);
-  const c = pick({ place: fight.place, gentle: state.settings.gentle, recent });
+  const c = pick({ place: fight.place, gentle: state.settings.gentle, calm: fight.calm, recent });
   Object.assign(fight, { step: 'ready', c, goal: target(c, fight.now, lvNow()), done: 0 });
   fight.used.push(c.id);
 }
@@ -200,6 +203,11 @@ function drawFight() {
   const smoke = '<button class="link" data-act="smoke" style="color:inherit">Ich habe doch geraucht</button>';
   const view = {
     start: () => `<h1>Wie stark ist er?</h1><div class="stage slim">${monster('angry', 1)}</div><div>Wo bist du?${chips('place', Object.entries(PLACES), f.place)}</div><div>Was war los? <small>(freiwillig)</small>${chips('trigger', C.TRIGGERS.map((t) => [t, t]), f.trigger)}</div>${scale('strength')}`,
+    sugar: () => `<h1>Erst kurz auf den Sensor schauen.</h1><p>Zittern, Schwitzen und Unruhe können auch eine Unterzuckerung sein.</p><div class="stage">${monster('angry', 1)}</div>
+<button class="quiet" data-act="sugar" data-v="low">Unter ${state.settings.sugarLow}, oder der Pfeil zeigt nach unten</button><button class="big" data-act="sugar" data-v="ok">${state.settings.sugarLow} bis ${state.settings.sugarHigh} und stabil</button><button class="quiet" data-act="sugar" data-v="high">Über ${state.settings.sugarHigh}</button><button class="quiet" data-act="sugar" data-v="unknown">Kein Wert da</button>`,
+    low: () => `<h1>Erst der Zucker, dann der Hieper.</h1><p>Jetzt kein Sport. Behandle den Wert so, wie du es mit deinem Diabetesteam besprochen hast, und miss danach nochmal.</p><p>Wirst du verwirrt oder benommen, hol sofort jemanden dazu. Notruf 112.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="sugar" data-v="ok">Neuer Wert ist in Ordnung</button><button class="quiet" data-act="calm">Ohne Sport weiter</button>`,
+    high: () => `<h1>Jetzt lieber kein Sport.</h1><p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
+    unknown: () => `<h1>Ohne Wert kein Sport.</h1><p>Fühlst du dich zittrig oder schwitzt du, miss am Finger nach. Bis dahin geht es ruhig weiter.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
     ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p><div class="stage">${monster('angry', hp())}</div><button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
     go: () => `<h2>${c.name}</h2><div class="stage" id="ring">${monster('angry', hp())}</div><div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
 ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederholung</button>${c.motion && !embedded ? `<button class="quiet" data-act="motion" ${f.motion ? 'disabled' : ''}>${f.motion ? 'Handy zählt mit' : 'Handy mitzählen lassen'}</button>` : ''}` : ''}
@@ -304,7 +312,9 @@ const act = {
   day(v) { chartDay = Number(v); render(); },
   place(v) { fight.place = v; state.settings.place = v; save(); drawFight(); },
   trigger(v) { fight.trigger = fight.trigger === v ? '' : v; drawFight(); },
-  strength(v) { fight.before = fight.now = Number(v); nextChallenge(); drawFight(); },
+  strength(v) { fight.before = fight.now = Number(v); if (state.settings.diabetes) fight.step = 'sugar'; else nextChallenge(); drawFight(); },
+  sugar(v) { fight.calm = v !== 'ok'; if (v === 'ok') nextChallenge(); else fight.step = v; drawFight(); },
+  calm() { nextChallenge(); drawFight(); },
   swap() { nextChallenge(); drawFight(); },
   go, rep,
   finish: roundDone,
@@ -380,7 +390,8 @@ const act = {
 
 const forms = {
   profile(d) {
-    const s = { ...state.settings, name: d.name.trim(), gentle: 'gentle' in d };
+    const s = { ...state.settings, name: d.name.trim(), gentle: 'gentle' in d, diabetes: 'diabetes' in d, sugarLow: parseNum(d.sugarLow), sugarHigh: parseNum(d.sugarHigh) };
+    if (!C.validLimits(s.sugarLow, s.sugarHigh)) return toast('Bitte prüf die Zuckergrenzen: unten 70 bis 180, oben höchstens 350 mg/dl.');
     if (state.settings.onboarded) s.hideWeight = 'hideWeight' in d;
     for (const k of ['cigsPerDay', 'packPrice', 'packSize']) {
       s[k] = parseNum(d[k]);

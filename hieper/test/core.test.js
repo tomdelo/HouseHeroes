@@ -73,3 +73,17 @@ test('Für jeden Ort gibt es Übungen, auch im Schonmodus', () => {
 test('Stärkerer Hieper bedeutet mehr Umfang', () => {
   for (const c of CHALLENGES) assert.ok(target(c, 5, 1) > target(c, 1, 1), c.id);
 });
+
+test('Diabetes: im ruhigen Modus nie eine anstrengende Übung', () => {
+  for (const place of Object.keys(PLACES)) for (let i = 0; i < 1; i += 0.1) {
+    assert.ok(['breath', 'water'].includes(pick({ place, gentle: false, calm: true, random: () => i }).id));
+    assert.notEqual(pick({ place, gentle: true, random: () => i }).id, 'water');
+  }
+});
+
+test('Diabetes: unsinnige Grenzen fallen auf die Vorgabe zurück', () => {
+  const load = (sugarLow, sugarHigh) => { const r = C.normalize({ v: 1, settings: { sugarLow, sugarHigh }, events: [], rewards: [] }).settings; return [r.sugarLow, r.sugarHigh]; };
+  assert.deepEqual(load(120, 240), [120, 240]);
+  assert.deepEqual(load(40, 240), [100, 250]);
+  assert.deepEqual(load('x', 240), [100, 250]);
+});

@@ -26,6 +26,14 @@ Offline-Betrieb. Danach im Browser "Zum Startbildschirm" wählen.
 Abnehmen wird absichtlich nicht belohnt. Die Waage dient dem Spiel: Aus dem
 Gewicht und den Kniebeugen berechnet die App die bewegten Kilos.
 
+## Diabetes-Modus
+
+Im Profil einschaltbar. Vor jeder Sportrunde fragt die App nach dem Zuckerwert.
+Ist er zu niedrig, fallend, zu hoch oder unbekannt, gibt es keinen Sport, nur
+Atmen oder Wassertrinken bei gleichen Punkten. Die Grenzen (vorbelegt 100 und
+250 mg/dl) legt die Nutzerin mit ihrem Diabetesteam fest. Werte werden nicht
+gespeichert. Die App gibt keine Dosierungs- oder Behandlungsempfehlung.
+
 ## Geräte
 
 | Gerät | Technik | Android Chrome | iPhone Safari |
