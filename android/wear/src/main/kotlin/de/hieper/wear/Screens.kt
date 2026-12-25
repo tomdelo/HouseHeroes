@@ -26,13 +26,13 @@ import de.hieper.core.*
 /** Dieselben Farbwelten wie in hieper/app.css. */
 data class Look(val field: Color, val ink: Color, val act: Color, val onAct: Color, val dark: Color)
 private fun look(field: Long, ink: Long, act: Long, onAct: Long, dark: Long) = Look(Color(field), Color(ink), Color(act), Color(onAct), Color(dark))
-private val Koralle = look(0xFFFF6B57, 0xFF2B1230, 0xFFE6FF4F, 0xFF2B1230, 0xFF2B1230)
+private val Koralle = look(0xFFFF6B57, 0xFF2B1230, 0xFFE6FF3D, 0xFF2B1230, 0xFF2B1230)
 val Looks = mapOf(
     "koralle" to Koralle,
-    "polarlicht" to look(0xFF5A35E8, 0xFFFFFFFF, 0xFF5CFFB8, 0xFF0C2B3A, 0xFF1B1046),
-    "flamingo" to look(0xFFFF8AC6, 0xFF3D0A35, 0xFFFFF04A, 0xFF3D0A35, 0xFF3D0A35),
-    "lagune" to look(0xFF2FD6C8, 0xFF04303A, 0xFFFFC02E, 0xFF04303A, 0xFF04303A),
-    "safran" to look(0xFFFFB629, 0xFF3A0D2C, 0xFFFF5FA8, 0xFF3A0D2C, 0xFF3A0D2C),
+    "polarlicht" to look(0xFF5B2BFF, 0xFFFFFFFF, 0xFF4DFFB0, 0xFF0C2B3A, 0xFF1B1046),
+    "flamingo" to look(0xFFFF72C0, 0xFF3D0A35, 0xFFFFF23A, 0xFF3D0A35, 0xFF3D0A35),
+    "lagune" to look(0xFF14DCCB, 0xFF04303A, 0xFFFFC21A, 0xFF04303A, 0xFF04303A),
+    "safran" to look(0xFFFFB200, 0xFF3A0D2C, 0xFFFF56A6, 0xFF3A0D2C, 0xFF3A0D2C),
 )
 private val LocalLook = staticCompositionLocalOf { Koralle }
 private val Smoke = Color(0xFFF4EEF8)

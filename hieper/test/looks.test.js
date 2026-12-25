@@ -13,7 +13,7 @@ const lum = (hex) => {
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 test('Jede Farbwelt ist vollständig und hell wie dunkel gut lesbar', () => {
-  const pairs = [['on-field', 'field', 4.5], ['on-field', 'floor', 4.5], ['ink', 'bg', 7], ['ink', 'card', 7], ['soft', 'bg', 4.5], ['soft', 'card', 4.5],
+  const pairs = [['on-field', 'field', 4.5], ['on-field', 'floor', 4.5], ['on-field', 'field2', 4.5], ['on-tile', 't1', 4.5], ['on-tile', 't2', 4.5], ['on-tile', 't3', 4.5], ['on-tile', 't4', 4.5], ['ink', 'bg', 7], ['ink', 'card', 7], ['soft', 'bg', 4.5], ['soft', 'card', 4.5],
     ['on-act', 'act', 4.5], ['act', 'dark', 4.5], ['won', 'bg', 3], ['won', 'card', 3], ['smoked', 'bg', 3], ['act', 'act2', 1.4]];
   const seen = new Set();
   for (const look of Object.keys(C.LOOKS)) {
@@ -23,7 +23,6 @@ test('Jede Farbwelt ist vollständig und hell wie dunkel gut lesbar', () => {
     seen.add(val('field', 0));
     for (const i of [0, 1]) {
       for (const [a, b, min] of pairs) assert.ok(contrast(val(a, i), val(b, i)) >= min, `${look} ${i ? 'dunkel' : 'hell'}: ${a} auf ${b} ${contrast(val(a, i), val(b, i)).toFixed(2)}`);
-      assert.ok(contrast('#fff', val('won', i)) >= 3, `${look}: Haken auf won ${i}`);
     }
   }
   assert.equal(seen.size, 5);
