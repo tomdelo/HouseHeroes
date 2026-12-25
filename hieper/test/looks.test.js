@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import * as C from '../js/core.js';
-import { monster, MOOD_NAMES } from '../js/monster.js';
+import { KEYS, monster, MOOD_NAMES, shape } from '../js/monster.js';
 
 const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 const lum = (hex) => {
@@ -34,10 +34,14 @@ test('Unbekannte Farbwelt fällt auf Koralle zurück', () => {
   assert.equal(C.normalize({ ...s, settings: { ...s.settings, look: 'toString' } }).settings.look, 'koralle');
 });
 
-test('Maskottchen: jede Stimmung zeichnet, Verläufe haben eigene Kennungen', () => {
-  const all = MOOD_NAMES.map((m) => monster(m)).join('');
-  assert.doesNotMatch(all, /undefined|NaN/);
-  const ids = [...all.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(new Set(ids).size, ids.length);
-  for (const [, ref] of all.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(ref));
+test('Maskottchen: jede Stimmung ist vollständig und hat ein Standbild', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const m of MOOD_NAMES) {
+    assert.doesNotMatch(monster(m), /undefined|NaN/);
+    const f = shape(m);
+    assert.deepEqual(Object.keys(f), KEYS);
+    assert.ok(KEYS.every((k) => Number.isFinite(f[k])), m);
+    assert.ok(statSync(new URL(`../img/${m}.webp`, import.meta.url)).size > 4000, m);
+    assert.ok(sw.includes(`'${m}'`), `${m} fehlt offline`);
+  }
 });

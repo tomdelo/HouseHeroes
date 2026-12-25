@@ -1,5 +1,5 @@
 @font-face{font-family:Rubik;src:url(fonts/rubik.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:light dark;--smoke:#f4eef8;--smoke2:#b9a3cc;--smoke3:#a48dba}
+:root{color-scheme:light dark;}
 /* Farbwelten, immer hell und dunkel. Neue Namen auch in LOOKS (js/core.js) eintragen. */
 /* Koralle: Korallenrot, Limette, Petrol, Aubergine */
 :root,[data-look=koralle]{--field:light-dark(#ff6b57,#b8204f);--field2:light-dark(#ff9d3c,#7c1f9c);--on-field:light-dark(#2b1230,#fff);--floor:light-dark(#fb5a68,#8c1346);--bg:light-dark(#fff,#1c0a22);--card:light-dark(#fbeef0,#35163d);--ink:light-dark(#2b1230,#fff0f6);--soft:light-dark(#6d5070,#d3acd0);--line:light-dark(#f0d8df,#5a2f61);--dark:light-dark(#2b1230,#14051a);--won:light-dark(#00938a,#1fc4b0);--smoked:light-dark(#e0432f,#ff6a52);
@@ -48,33 +48,18 @@ section{display:grid;gap:12px}
 .hero .big{display:block;margin-top:14px}
 .hero .link{display:block;margin:4px auto 0;width:auto;color:var(--on-field)}
 
-.monster{height:100%;max-width:100%;overflow:visible}
-.monster .body{transform-origin:100px 190px;transform:scale(var(--s));transition:transform .35s cubic-bezier(.3,1.6,.6,1)}
-.monster .cast{fill:#2b123044;transform-origin:100px 193px;transform:scale(var(--s));transition:transform .35s}
-.monster .s0{stop-color:#fff}.monster .s1{stop-color:var(--smoke)}.monster .s2{stop-color:var(--smoke2)}
-.monster .puff{fill:var(--puff)}.monster .core{fill:var(--core)}.monster .iris{fill:var(--iris)}.monster .ember{fill:var(--ember)}
-.monster .white,.monster .spark{fill:#fff}.monster .white{stroke:#2b1230;stroke-width:2.5}.monster .ink{fill:#2b1230}.monster .tongue{fill:#ff6f91}.monster .blush{fill:#ff8fb0;opacity:.5}
-.monster .lid{fill:var(--smoke)}
-.monster .sf{stop-color:var(--field)}.monster .bounce{fill:var(--bounce)}.monster .ring{fill:none;stroke:#c2410c;stroke-width:1.4;opacity:.55}.monster .shadow{fill:#2b1230;opacity:.1}.monster .pom{stroke:#cbb9da;stroke-width:1.5}
-.monster .heart{fill:#ff3d7f;stroke:#2b1230;stroke-width:1.2}.monster .drop{fill:#8fdcff;stroke:#2b1230;stroke-width:1.5}.monster .freckle{fill:#b98aa8}
-.monster .cloth{fill:var(--won);stroke:#2b1230;stroke-width:2.5;stroke-linejoin:round}.monster .fur{fill:none;stroke:#fff;stroke-width:11;stroke-linecap:round}
-.monster .star{fill:#ffd23f;stroke:#2b1230;stroke-width:1.5;stroke-linejoin:round}.monster .smokering{fill:none;stroke:var(--smoke);stroke-width:4}
-.monster :is(.brow,.mouth,.lash,.crease,.shine,.wisps path,.swirl path,.zzz path,.bubble path){fill:none;stroke:#2b1230;stroke-linecap:round;stroke-linejoin:round}
-.monster .brow{stroke-width:8}.monster .brow.thin{stroke-width:5}.monster .mouth,.monster .swirl path{stroke-width:5}.monster .lash{stroke-width:3.5}
-.monster .coal{fill:#ffb52e;stroke:#ff5a1f;stroke-width:2}.monster path.stripe{fill:none;stroke:var(--act);stroke-width:4;stroke-linecap:round}.monster path.hatch{fill:none;stroke:#e0607f;stroke-width:1.6;stroke-linecap:round;opacity:.7}.monster path.gap{stroke:#2b1230;stroke-width:1.6}
-.monster path.crease{stroke:var(--smoke3);stroke-width:3}.monster path.shine{stroke:#fff;stroke-width:7}
-.monster .wisps path{stroke:var(--smoke);stroke-width:8}.monster .wisps path.rim{stroke:var(--smoke2);stroke-width:12}
-.monster .stars{fill:#ffd23f;stroke:#2b1230;stroke-width:2;stroke-linejoin:round}.monster .zzz path{stroke:currentColor;stroke-width:4}
-.monster .bubble{fill:#dff4ff99;stroke:#8fb9d6;stroke-width:1.5}.monster .bubble path.shine,.monster .bubble path{stroke:#fff;stroke-width:3}
-.monster :is(.breath,.feet){transform-origin:100px 190px}.monster .wisps{transform-origin:100px 60px}.monster .wave{transform-origin:160px 110px}
-.monster.live :is(.breath,.wisps,.look,.wave){animation:none!important;transform-origin:0 0}
-.monster .look{transform-origin:100px 106px}.monster .bubble{transform-origin:106px 137px}.monster .stars{transform-origin:100px 60px}
-@media(prefers-reduced-motion:no-preference){.monster .breath{animation:breath 3.2s ease-in-out infinite}.monster .wisps{animation:sway 4s ease-in-out infinite}
-.monster .ember{animation:glow 1.8s ease-in-out infinite}.monster .motes{animation:drift 5s ease-in-out infinite}.monster .look{animation:blink 4.6s infinite}
-.monster .wave{animation:wave .5s ease-in-out infinite alternate}.monster .bubble{animation:bubble 3.2s ease-in-out infinite}.monster .zzz{animation:drift 3.2s ease-in-out infinite}.monster .stars{animation:sway 1.4s ease-in-out infinite}
-.monster.sleep .breath{animation-duration:4.4s}.monster.angry .breath{animation-duration:2.2s}}
-@keyframes breath{50%{transform:scale(1.025,.97)}}@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}@keyframes glow{50%{opacity:.55}}
-@keyframes drift{50%{transform:translateY(-7px)}}@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes wave{to{transform:rotate(-16deg)}}@keyframes bubble{50%{transform:scale(.55)}}
+.hero .stage .monster{top:-16%;height:116%}
+.monster{height:100%;max-width:100%;aspect-ratio:200/210;position:relative;container-type:size;margin:0 auto}
+.monster .frame{position:absolute;inset:0;margin:auto;width:min(100cqw,calc(100cqh*200/210));aspect-ratio:200/210}
+.monster .smoke{position:absolute;left:-6%;top:-3.24%;width:112%;aspect-ratio:1;transform-origin:50% 87.86%;transform:scale(var(--s));transition:transform .35s cubic-bezier(.3,1.6,.6,1)}
+.monster :is(canvas,img,svg){position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.monster svg{overflow:visible}
+.monster canvas~img{visibility:hidden}
+.monster .heart{fill:#ff3d7f}.monster .drop{fill:#8fdcff}.monster .star{fill:#ffd23f;stroke:#ff9a1f;stroke-width:1.5;stroke-linejoin:round}.monster .coal{fill:#ffd23f;stroke:#ff5a1f;stroke-width:1.2}
+.monster .smokering{fill:none;stroke:#f4eef8;stroke-width:4;stroke-linecap:round;opacity:.8;filter:blur(.8px)}
+.monster .zzz{display:none}.monster.sleep .zzz{display:inline}.monster .zzz path{fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:no-preference){.monster img{animation:breath 3.2s ease-in-out infinite;transform-origin:50% 87.86%}.monster .zzz{animation:drift 3.2s ease-in-out infinite}}
+@keyframes breath{50%{transform:scale(1.025,.97)}}
+@keyframes drift{50%{transform:translateY(-7px)}}
 
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .trio b{display:block;font-size:clamp(20px,6.4vw,30px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
@@ -180,8 +165,9 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--bg)}
 .ring .stage{flex:1;min-height:120px;height:auto;max-height:290px}.ring .stage.slim{min-height:0}
 .ring .coach{min-height:170px;max-height:330px}
 .coach{background:#f4eef8;border-radius:24px;overflow:hidden}
-.coach canvas{position:absolute;inset:8px 0 0;width:100%;height:calc(100% - 8px)}
-.coach .mini{position:absolute;right:10px;top:10px;width:64px;height:64px}
+.coach>canvas{z-index:1;position:absolute;inset:8px 0 0;width:100%;height:calc(100% - 8px)}
+.coach:has(.mini){background:radial-gradient(circle at calc(100% - 74px) 70px,var(--field) 10px,color-mix(in srgb,var(--field) 55%,#f4eef8) 80px,#f4eef8 150px)}
+.coach .mini{position:absolute;right:8px;top:4px;width:132px;height:min(132px,58%)}
 .cue{font-weight:700;text-align:center;min-height:1.5em}
 #sheet .coach{height:min(38vh,300px);margin:12px 0}#sheet .cue+p{margin:6px 0 14px}
 .moves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}

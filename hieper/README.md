@@ -58,9 +58,11 @@ Sie zeigt genau diese Oberfläche und ergänzt Bluetooth, Zuckerwert und Uhr üb
 
 ## Maskottchen und Farbwelten
 
-`js/monster.js` zeichnet den Hieper als SVG in den Stimmungen `angry`, `dizzy`, `sleep`,
+Der Hieper besteht aus Rauch, den `js/smoke.js` Bild für Bild auf der Grafikkarte berechnet (WebGL).
+Das Gesicht ist Teil des Rauchs. `js/monster.js` beschreibt es als Zahlen in den Stimmungen `angry`, `dizzy`, `sleep`,
 `happy`, `laugh`, `love`, `ouch`, `wow` und `yawn`. Nach Änderungen `node tools/export-art.mjs` ausführen (braucht Playwright),
-das erneuert App-Symbole und die Bilder der Uhr.
+das erneuert die Standbilder in `img/`, App-Symbole und die Bilder der Uhr. Die Standbilder zeigen ihn bei
+reduzierter Bewegung und auf Geräten ohne WebGL.
 
 `js/mascot.js` bewegt ihn: Jedes Teil hängt an einer gedämpften Feder, dazu kommen Blick,
 Blinzeln und Einfälle ohne Zutun. `zone()` ordnet Berührungen einer Stelle zu, `REACTIONS`
@@ -98,7 +100,7 @@ Bewegungen zeigt. Ein Test erinnert daran.
 - `js/core.js` Punkte, Level, Ersparnis, Abzeichen (ohne DOM)
 - `js/challenges.js` Übungen, hier lassen sich neue ergänzen
 - `js/devices.js` Waage, Puls, Bewegungssensor
-- `js/monster.js` die Figur
+- `js/monster.js`, `js/smoke.js`, `js/mascot.js` die Figur
 - `js/app.js` Oberfläche
 - `sw.js` Offline-Betrieb, neue Dateien dort in `FILES` eintragen
 

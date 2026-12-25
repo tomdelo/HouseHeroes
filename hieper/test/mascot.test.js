@@ -4,7 +4,7 @@ import { REACTIONS, spring, zone } from '../js/mascot.js';
 import { MOOD_NAMES } from '../js/monster.js';
 
 test('Jede Stelle am Hieper hat eine Reaktion', () => {
-  const at = { curl: [80, 30], eye: [77, 106], belly: [100, 162], cheek: [100, 125], hand: [22, 122], foot: [76, 184] };
+  const at = { curl: [80, 30], eye: [77, 115], belly: [100, 162], cheek: [100, 128], hand: [22, 122], ember: [76, 184] };
   for (const [name, [x, y]] of Object.entries(at)) assert.equal(zone(x, y), name);
   for (let x = -20; x <= 220; x += 7) for (let y = -10; y <= 215; y += 7) assert.ok(REACTIONS[zone(x, y)]);
 });
