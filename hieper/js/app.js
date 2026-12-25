@@ -21,6 +21,7 @@ let tab = 'heute';
 let fight = null;
 let pulse = null, dropHeart = null, dropScale = null;
 let chartDay = null;
+const seg = { belohnung: 'wishes', verlauf: 'days' };
 let sugar = null; // letzter Wert vom Sensor, nur in der Android-App
 
 function load() {
@@ -87,31 +88,33 @@ const TABS = { heute: 'Heute', belohnung: 'Belohnung', verlauf: 'Verlauf', mehr:
 function render() {
   const on = state.settings.onboarded;
   $('nav').hidden = !on;
-  $('nav').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-act="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${n}</button>`).join('');
+  $('nav').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-act="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${n}${k === 'belohnung' && state.events.some((e) => e.type === 'redeem' && !e.used) ? '<i class="dot" title="Gutschein offen"></i>' : ''}</button>`).join('');
   const top = $('view').scrollTop;
   $('view').innerHTML = on ? { heute, belohnung, verlauf, mehr }[tab]() : welcome();
   $('view').scrollTop = top;
+  if (on) fit($('view'));
   if (on && tab === 'heute') tick();
   setTimeout(celebrate, 60); // nach dem Schließen eines Dialogs
 }
 
-function profileFields(s) {
-  return `<label for="f-name">Wie heißt du?<small>Freiwillig, bleibt auf diesem Gerät.</small><input id="f-name" name="name" maxlength="40" autocomplete="off" value="${esc(s.name)}"></label>
-<label for="f-cigs">Zigaretten pro Tag<small>Vor dem Rauchstopp, ehrlich geschätzt.</small><input id="f-cigs" name="cigsPerDay" inputmode="numeric" required value="${s.cigsPerDay}"></label>
+const nameField = (s) => `<label for="f-name">Wie heißt du?<small>Freiwillig, bleibt auf diesem Gerät.</small><input id="f-name" name="name" maxlength="40" autocomplete="off" value="${esc(s.name)}"></label>`;
+const quitField = (s) => `<label for="f-quit">Dein Rauchstopp<small>Liegt er in der Zukunft, übst du bis dahin schon mal.</small><input id="f-quit" name="quitAt" type="datetime-local" required value="${localInput(s.quitAt ?? Date.now())}"></label>`;
+const cigFields = (s) => `<label for="f-cigs">Zigaretten pro Tag<small>Vor dem Rauchstopp, ehrlich geschätzt.</small><input id="f-cigs" name="cigsPerDay" inputmode="numeric" required value="${s.cigsPerDay}"></label>
 <div class="two"><label for="f-price">Preis pro Packung<input id="f-price" name="packPrice" inputmode="decimal" required value="${nf(s.packPrice, 2)}"></label>
-<label for="f-size">Stück pro Packung<input id="f-size" name="packSize" inputmode="numeric" required value="${s.packSize}"></label></div>
-<label for="f-quit">Dein Rauchstopp<small>Liegt er in der Zukunft, übst du bis dahin schon mal Hieper besiegen.</small><input id="f-quit" name="quitAt" type="datetime-local" required value="${localInput(s.quitAt ?? Date.now())}"></label>
-<label class="check" for="f-gentle"><input id="f-gentle" name="gentle" type="checkbox" ${s.gentle ? 'checked' : ''}><span>Nur gelenkschonende Übungen<br><small>Ohne Sprünge und tiefe Kniebeugen.</small></span></label>
-<label class="check" for="f-diabetes"><input id="f-diabetes" name="diabetes" type="checkbox" ${s.diabetes ? 'checked' : ''}><span>Ich habe Diabetes<br><small>Vor jeder Sportrunde fragt die App nach deinem Zucker.</small></span></label>
+<label for="f-size">Stück pro Packung<input id="f-size" name="packSize" inputmode="numeric" required value="${s.packSize}"></label></div>`;
+const healthFields = (s) => `<label class="check" for="f-gentle"><input id="f-gentle" name="gentle" type="checkbox" ${s.gentle ? 'checked' : ''}><span>Nur gelenkschonende Übungen<br><small>Ohne Sprünge und tiefe Kniebeugen.</small></span></label>
+<label class="check" for="f-diabetes"><input id="f-diabetes" name="diabetes" type="checkbox" ${s.diabetes ? 'checked' : ''}><span>Ich habe Diabetes<br><small>Vor jeder Sportrunde geht es erst um deinen Zucker.</small></span></label>
 <div class="limits note"><div class="two"><label for="f-low">Kein Sport unter<input id="f-low" name="sugarLow" inputmode="numeric" value="${s.sugarLow}"></label><label for="f-high">Kein Sport über<input id="f-high" name="sugarHigh" inputmode="numeric" value="${s.sugarHigh}"></label></div>
-<small>In mg/dl. 100 und 250 sind gängige Warnschwellen. Trag die Grenzen ein, die du mit deinem Diabetesteam besprochen hast. Sprich dort auch den Rauchstopp an, dein Insulinbedarf kann sich dadurch ändern.</small></div>`;
-}
+<small>In mg/dl. Trag die Grenzen ein, die du mit deinem Diabetesteam besprochen hast. Sprich dort auch den Rauchstopp an, dein Insulinbedarf kann sich ändern.</small></div>`;
 
+const STEPS = 3;
 function welcome() {
-  return `<header class="welcome"><div><h1>Das ist der Hieper.</h1><p>Immer wenn er kommt, machst du ihn mit einer kurzen Sportrunde klein.</p></div>${monster('angry', 1)}</header>
-<div class="wrap"><form data-form="profile">${profileFields(state.settings)}
-<p class="soft">Bei Herz- oder Lungenerkrankungen, in der Schwangerschaft oder wenn du lange keinen Sport gemacht hast, sprich vorher mit deiner Ärztin oder deinem Arzt.</p>
-<button class="big">Los geht's</button></form></div>`;
+  const s = state.settings, back = '<button type="button" data-act="step" data-v="-1">Zurück</button>', next = '<button type="button" class="big" data-act="step" data-v="1">Weiter</button>';
+  return `<div class="page intro"><header class="welcome"><div><h1>Das ist der Hieper.</h1><p>Immer wenn er kommt, machst du ihn mit einer kurzen Sportrunde klein.</p></div>${monster('angry', 1)}</header>
+<form data-form="profile" data-step="1"><input type="hidden" name="part" value="all">
+<fieldset>${nameField(s)}${quitField(s)}${next}</fieldset>
+<fieldset><h2>Wie viel rauchst du?</h2>${cigFields(s)}<div class="steps">${back}${next}</div></fieldset>
+<fieldset><h2>Damit es zu dir passt</h2>${healthFields(s)}<small>Bei Herz- oder Lungenerkrankungen, in der Schwangerschaft oder nach langer Sportpause sprich vorher mit deiner Arztpraxis.</small><div class="steps">${back}<button class="big">Los geht's</button></div></fieldset></form></div>`;
 }
 
 function duration(ms) {
@@ -124,30 +127,90 @@ function duration(ms) {
 function heute() {
   const now = Date.now(), s = state.settings, prep = C.isPrep(state, now), p = C.points(state, now), lv = C.level(p.earned);
   const days = prep ? 0 : (now - C.smokeFreeSince(state)) / C.DAY;
-  const save = C.savings(state, now), st = C.stats(state);
-  const smokedToday = state.events.filter((e) => e.type === 'smoke' && C.dayKey(e.t) === C.dayKey(now)).length;
-  const open = state.events.filter((e) => e.type === 'redeem' && !e.used);
-  const nextBody = C.BODY.findIndex(([d]) => d > days);
-  const kg = C.liftedKg(state), lift = kg === null ? null : C.liftStage(kg);
-  return `<header class="hero">
+  const next = C.BODY.find(([d]) => d > days), q = S.quests(state, now), row = S.streak(state, now);
+  return `<div class="home"><header class="hero">
 <div class="top"><span>${s.name ? `Hallo ${esc(s.name)}` : 'Hallo'}</span><button class="purse" data-act="tab" data-v="belohnung" aria-label="${p.balance} Punkte, zu den Belohnungen">${nf(p.balance)} Punkte</button></div>
 <div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
 ${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="stage">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</div>
 <button class="big" data-act="fight">Ich hab Hieper!</button>
 <button class="link" data-act="smoke">Ich habe geraucht</button></header>
-<div class="wrap">
-${prep ? `<section><h2>Heute ${smokedToday} von sonst ${s.cigsPerDay} Zigaretten</h2><p class="soft">Jeder besiegte Hieper bis zum Rauchstopp ist Training. Räum bis dahin Aschenbecher und Feuerzeuge weg.</p></section>`
-    : `<section class="trio"><div><b>${nf(st.won)}</b><small>Hieper besiegt</small></div><div><b>${nf(save.cigs)}</b><small>nicht geraucht</small></div><div><b>${nf(save.money, save.money < 100 ? 2 : 0)} €</b><small>gespart</small></div></section>`}
-${series(now)}
-${dailyQuests(now)}
-${open.length ? `<section><h2>Offene Gutscheine</h2><ul class="list">${open.map(voucher).join('')}</ul></section>` : ''}
-<section><div class="row"><h2>Level ${lv.n}: ${lv.title}</h2><small>${nf(lv.to - p.earned)} bis Level ${lv.n + 1}</small></div><div class="meter"><i style="width:${lv.share * 100}%"></i></div></section>
-<section><h2>${lift ? `${nf(kg)} kg mit Kniebeugen bewegt` : 'Wie viel hebst du?'}</h2>
-${lift ? `<p>Das ist ${lift.have}.${lift.next ? ` Noch ${nf(lift.next.kg - kg)} kg bis zu: ${lift.next.name}.` : ''}</p>` : '<p>Steig einmal auf die Waage. Danach rechnet die App jede Kniebeuge in bewegte Kilos um, vom Klavier bis zur Lokomotive.</p>'}
-<div class="row"><small>Einmal pro Woche wiegen bringt ${C.POINTS.weighIn} Punkte, egal was sie anzeigt.</small><button class="go" data-act="weigh">Wiegen</button></div></section>
-<section><h2>Was dein Körper gerade macht</h2><ul class="list path">${C.BODY.map(([d, when, text], i) => `<li class="${d <= days ? 'done' : i === nextBody ? 'next' : ''}"><div><h3>${when}</h3><span class="soft">${text}</span></div></li>`).join('')}</ul><small>Durchschnittswerte nach WHO, bei dir kann es schneller oder langsamer gehen.</small></section>
-</div>`;
+<div class="tiles">
+<button class="tile ${row.today ? '' : 'todo'}" data-act="open" data-v="series"><b>${row.n ? `${pl(row.n, 'Tag', 'Tage')} dabei` : 'Dranbleib-Serie'}</b><small>${row.today ? 'Heute zählt schon' : 'Heute noch offen'}</small><span class="dots" aria-hidden="true">${S.week(state, now).map((d) => `<i class="${d.status}"></i>`).join('')}</span></button>
+<button class="tile ${q.ready ? 'ready todo' : ''}" data-act="open" data-v="quests"><b>${q.ready ? 'Truhe öffnen' : 'Aufgaben'}</b><small>${q.chest ? 'Alles erledigt' : `${q.done} von ${q.list.length} erledigt`}</small>${chestSvg(!!q.chest)}</button>
+<button class="tile" data-act="open" data-v="progress"><b>Level ${lv.n}</b><small>${lv.title}</small><span class="meter"><i style="width:${lv.share * 100}%"></i></span></button>
+<button class="tile" data-act="open" data-v="body"><b>${prep ? 'Vor dem Stopp' : 'Dein Körper'}</b><small>${prep ? `Heute ${smokedToday(now)} von sonst ${s.cigsPerDay}` : next ? `Nächstes Ziel: ${next[1]}` : 'Alle Ziele erreicht'}</small></button>
+</div></div>`;
 }
+const smokedToday = (now) => state.events.filter((e) => e.type === 'smoke' && C.dayKey(e.t) === C.dayKey(now)).length;
+
+/* ---------- Details zu den Kacheln und zum Menü ---------- */
+
+let panel = null; // offenes Detailblatt, wird bei Änderungen neu gezeichnet
+const done = '<button class="go" data-act="shut">Schließen</button>';
+const PANELS = {
+  series: (now) => series(now),
+  quests: (now) => dailyQuests(now),
+  progress(now) {
+    const p = C.points(state, now), lv = C.level(p.earned), st = C.stats(state), saved = C.savings(state, now), set = state.settings;
+    const kg = C.liftedKg(state), lift = kg === null ? null : C.liftStage(kg);
+    return `<div class="row"><h2>Level ${lv.n}: ${lv.title}</h2><small>${nf(lv.to - p.earned)} bis Level ${lv.n + 1}</small></div><div class="meter"><i style="width:${lv.share * 100}%"></i></div>
+<div class="trio"><div><b>${nf(st.won)}</b><small>Hieper besiegt</small></div><div><b>${nf(saved.cigs)}</b><small>nicht geraucht</small></div><div><b>${nf(saved.money, saved.money < 100 ? 2 : 0)} €</b><small>gespart</small></div></div>
+<p class="soft">In einem Jahr ohne Zigaretten sind das ${euro((set.cigsPerDay * set.packPrice / set.packSize) * 365)}.</p>
+<h2>${lift ? `${nf(kg)} kg mit Kniebeugen bewegt` : 'Wie viel hebst du?'}</h2>
+<p>${lift ? `Das ist ${lift.have}.${lift.next ? ` Noch ${nf(lift.next.kg - kg)} kg bis zu: ${lift.next.name}.` : ''}` : 'Steig einmal auf die Waage. Danach rechnet die App jede Kniebeuge in bewegte Kilos um.'}</p>
+<div class="row"><small>Einmal pro Woche wiegen bringt ${C.POINTS.weighIn} Punkte, egal was sie anzeigt.</small><button data-act="weigh">Wiegen</button></div>`;
+  },
+  body(now) {
+    const prep = C.isPrep(state, now), days = prep ? 0 : (now - C.smokeFreeSince(state)) / C.DAY, next = C.BODY.findIndex(([d]) => d > days);
+    return `<h2>${prep ? 'Das passiert nach dem Rauchstopp' : 'Was dein Körper gerade macht'}</h2>${prep ? '<p class="soft">Jeder besiegte Hieper bis dahin ist Training. Räum schon mal Aschenbecher und Feuerzeuge weg.</p>' : ''}
+<ul class="list path" data-fit="body">${C.BODY.map(([d, when, text], i) => `<li class="${d <= days ? 'done' : i === next ? 'next' : ''}"><div><h3>${when}</h3><span class="soft">${text}</span></div></li>`).join('')}</ul><small>Durchschnittswerte nach WHO, bei dir kann es schneller oder langsamer gehen.</small>`;
+  },
+  earn: () => `<h2>So sammelst du Punkte</h2><ul class="list">${[['Hieper besiegt', C.POINTS.craving], ['Jede Sportrunde dabei', C.POINTS.round], ['Ein rauchfreier Tag', C.POINTS.day], ['Einmal pro Woche wiegen', C.POINTS.weighIn], ['Truhe, einmal am Tag', '10 bis 40']].map(([n, x]) => `<li><span>${n}</span><b>+${x}</b></li>`).join('')}</ul><p>Eine Zigarette kostet dich keine Punkte.</p>`,
+  help: () => `<h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp:</p><a class="big call" href="tel:08008313131">0800 8 31 31 31</a><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small>
+<p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p>`,
+  moves: () => `<h2>So gehen die Übungen</h2><div class="moves" data-fit="moves">${CHALLENGES.map((c) => `<button data-act="demo" data-v="${c.id}">${c.name}</button>`).join('')}</div>`,
+  devices() {
+    const ble = hasBluetooth();
+    return `<h2>Geräte</h2><ul class="list" data-fit="devices"><li><div><h3>Körperwaage</h3><small>Renpho und baugleiche mit Bluetooth, oder von Hand</small></div><button class="go" data-act="weigh">Wiegen</button></li>
+<li><div><h3>Pulsgurt oder Uhr</h3><small>${pulse ? `Verbunden, ${pulse} Schläge pro Minute` : 'Alles, was Herzfrequenz per Bluetooth sendet'}</small></div><button class="go" data-act="heart" ${ble ? '' : 'disabled'}>${dropHeart ? 'Trennen' : 'Verbinden'}</button></li>
+${native ? `<li><div><h3>Libre-Sensor</h3><small>${sugar ? sugarText() : 'Noch kein Wert. Trag Hieper in GlucoDataHandler als Empfänger der Glucodata-Broadcasts ein.'}</small></div></li>` : ''}<li><div><h3>Handy als Zähler</h3><small>Zählt Kniebeugen und Hampelmänner mit. Den Schalter findest du in der Übung.</small></div></li></ul>
+${ble ? '' : `<small>${embedded ? 'In dieser Vorschau ist Bluetooth gesperrt.' : 'Dieser Browser kann kein Bluetooth.'} Es klappt mit Chrome auf Android oder am Computer.</small>`}`;
+  },
+  profile: () => `<h2>Dein Profil</h2><form data-form="profile"><input type="hidden" name="part" value="basic">${nameField(state.settings)}${cigFields(state.settings)}${quitField(state.settings)}<div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
+  health: () => `<h2>Gesundheit</h2><form data-form="profile"><input type="hidden" name="part" value="health">${healthFields(state.settings)}
+<label class="check" for="f-hide"><input id="f-hide" name="hideWeight" type="checkbox" ${state.settings.hideWeight ? 'checked' : ''}><span>Gewicht nie anzeigen<br><small>Die Waage zählt trotzdem fürs Spiel.</small></span></label><div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
+  data: () => `<h2>Deine Daten</h2><p class="soft">Alles liegt nur auf diesem Gerät. Beim Handywechsel nimmst du die Sicherung mit.</p>
+<div class="stack">${embedded ? '' : '<button data-act="export">Sicherung speichern</button>'}<button data-act="import">Sicherung laden</button><button data-act="reset">Alles löschen</button></div><input id="file" type="file" accept="application/json,.json" hidden>`,
+};
+function openPanel(name) {
+  sheet(`<div class="panel" tabindex="-1" autofocus>${PANELS[name](Date.now())}${['profile', 'health'].includes(name) ? '' : done}</div>`);
+  panel = name;
+}
+const refreshPanel = () => { if (panel && $('sheet').open) openPanel(panel); };
+
+/* Zu lange Listen werden in Seiten aufgeteilt, damit nichts gescrollt werden muss. */
+const pages = new Map();
+function fit(box) {
+  const list = box.querySelector('[data-fit]');
+  if (!list) return;
+  const items = [...list.children], over = () => box.scrollHeight - box.clientHeight;
+  box.querySelector('.pager')?.remove();
+  list.style.minHeight = '';
+  for (const x of items) x.style.display = '';
+  if (over() <= 1) return;
+  list.insertAdjacentHTML('afterend', '<div class="pager"><button data-act="page" data-v="-1">Zurück</button><span role="status"></span><button data-act="page" data-v="1">Weiter</button></div>');
+  const room = list.offsetHeight - over(), spots = items.map((x) => x.getBoundingClientRect());
+  let page = 0, start = spots[0].top;
+  const at = spots.map((r) => { if (r.bottom - start > room && r.top > start) { page++; start = r.top; } return page; });
+  const now = Math.min(page, Math.max(0, pages.get(list.dataset.fit) ?? 0));
+  pages.set(list.dataset.fit, now);
+  items.forEach((x, i) => { if (at[i] !== now) x.style.display = 'none'; });
+  list.style.minHeight = `${Math.max(0, room)}px`;
+  const [back, label, next] = box.querySelector('.pager').children;
+  label.textContent = `${now + 1} von ${page + 1}`;
+  back.disabled = now === 0; next.disabled = now === page;
+}
+const segments = (name, map) => `<div class="segments" role="group" aria-label="Ansicht">${map.map(([k, n]) => `<button data-act="seg" data-v="${k}" aria-pressed="${k === seg[name]}">${n}</button>`).join('')}</div>`;
 
 const SHIELD = '<svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -158,17 +221,17 @@ function series(now) {
   const s = S.streak(state, now), label = { on: 'dabei', shield: 'Schild hat geholfen', off: 'verpasst', open: 'noch offen', none: 'vor deiner Serie' };
   const text = !s.today ? (s.saved ? 'Gestern hat dein Schutzschild die Serie gerettet. Heute bist du wieder dran.' : 'Heute zählt, sobald du etwas einträgst, eine Aufgabe machst oder kurz Hallo sagst.')
     : s.shields < S.MAX_SHIELDS ? `Heute zählt. Noch ${pl(s.nextShield, 'Tag', 'Tage')} bis zum nächsten Schutzschild.` : 'Heute zählt. Deine Schutzschilde sind voll.';
-  return `<section class="note series"><div class="row"><h2>${s.n ? `${pl(s.n, 'Tag', 'Tage')} dabei` : 'Deine Dranbleib-Serie'}</h2><span class="shields" role="img" aria-label="${s.shields} von ${S.MAX_SHIELDS} Schutzschilden">${Array.from({ length: S.MAX_SHIELDS }, (_, i) => (i < s.shields ? SHIELD : SHIELD.replace('"shield"', '"shield empty"'))).join('')}</span></div>
+  return `<div class="row"><h2>${s.n ? `${pl(s.n, 'Tag', 'Tage')} dabei` : 'Deine Dranbleib-Serie'}</h2><span class="shields" role="img" aria-label="${s.shields} von ${S.MAX_SHIELDS} Schutzschilden">${Array.from({ length: S.MAX_SHIELDS }, (_, i) => (i < s.shields ? SHIELD : SHIELD.replace('"shield"', '"shield empty"'))).join('')}</span></div>
 <ol class="week">${S.week(state, now).map((d) => `<li class="${d.status}" aria-label="${date(d.t)}: ${label[d.status]}"><i>${d.status === 'on' ? CHECK : d.status === 'shield' ? SHIELD : ''}</i><small aria-hidden="true">${new Date(d.t).toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</small></li>`).join('')}</ol>
-<p>${text}</p>${s.today ? '' : '<button class="go" data-act="checkin">Hallo, ich bin da</button>'}
-<small>Ein Schild fängt einen vergessenen Tag ab. Eine Zigarette beendet deine Serie nicht.${s.best > s.n ? ` Dein Rekord: ${pl(s.best, 'Tag', 'Tage')}.` : ''}</small></section>`;
+<p>${text}</p>${s.today ? '' : '<button class="big" data-act="checkin">Hallo, ich bin da</button>'}
+<small>Ein Schild fängt einen vergessenen Tag ab. Eine Zigarette beendet deine Serie nicht.${s.best > s.n ? ` Dein Rekord: ${pl(s.best, 'Tag', 'Tage')}.` : ''}</small>`;
 }
 
 function dailyQuests(now) {
   const q = S.quests(state, now);
-  return `<section><div class="row"><h2>Aufgaben für heute</h2><small>${q.done} von ${q.list.length}</small></div>
+  return `<div class="row"><h2>Aufgaben für heute</h2><small>${q.done} von ${q.list.length}</small></div>
 <ul class="list quests">${q.list.map((x) => `<li class="${x.done ? 'done' : ''}"><button data-act="quest" data-v="${x.id}" aria-pressed="${x.done}" ${q.chest ? 'disabled' : ''}><i>${x.done ? CHECK : ''}</i><span>${x.text}</span></button>${x.demo && !x.done ? `<button class="show" data-act="demo" data-v="${x.demo}">Zeig mal</button>` : ''}</li>`).join('')}
-<li class="prize ${q.ready ? 'ready' : ''}">${chestSvg(!!q.chest)}<div><h3>${q.chest ? `${q.chest.points} Punkte aus der Truhe` : q.ready ? 'Deine Truhe ist bereit' : 'Truhe'}</h3><small>${q.chest ? 'Morgen gibt es neue Aufgaben.' : q.ready ? 'Drin sind 10 bis 40 Punkte.' : 'Geht auf, wenn alle drei Aufgaben erledigt sind.'}</small></div>${q.ready ? '<button class="pay" data-act="chest">Öffnen</button>' : ''}</li></ul></section>`;
+<li class="prize ${q.ready ? 'ready' : ''}">${chestSvg(!!q.chest)}<div><h3>${q.chest ? `${q.chest.points} Punkte aus der Truhe` : q.ready ? 'Deine Truhe ist bereit' : 'Truhe'}</h3><small>${q.chest ? 'Morgen gibt es neue Aufgaben.' : q.ready ? 'Drin sind 10 bis 40 Punkte.' : 'Geht auf, wenn alle drei Aufgaben erledigt sind.'}</small></div>${q.ready ? '<button class="pay" data-act="chest">Öffnen</button>' : ''}</li></ul>`;
 }
 
 // Feiert der Reihe nach, aber nie mitten in einem Kampf oder Dialog
@@ -201,31 +264,32 @@ function tick() {
 const voucher = (e) => `<li><div><h3>${esc(e.title)}</h3><small>Verdient am ${date(e.t)}</small></div><button class="pay" data-act="use" data-v="${esc(e.id)}">Eingelöst</button></li>`;
 
 function belohnung() {
-  const now = Date.now(), p = C.points(state, now), money = C.savings(state, now).money;
-  const open = state.events.filter((e) => e.type === 'redeem' && !e.used);
-  return `<div class="wrap"><section><h1>${nf(p.balance)} Punkte</h1><p class="soft">${C.POINTS.craving} pro Hieper plus ${C.POINTS.round} je Sportrunde, ${C.POINTS.day} für jeden rauchfreien Tag. Dazu täglich 10 bis 40 aus der Truhe, wenn du deine drei Aufgaben machst. Eine Zigarette kostet dich keine Punkte.</p></section>
-${open.length ? `<section><h2>Offene Gutscheine</h2><ul class="list">${open.map(voucher).join('')}</ul></section>` : ''}
-<section><div class="row"><h2>Belohnungen</h2><button data-act="reward">Neue anlegen</button></div>
-<ul class="list">${state.rewards.map((r) => `<li><div><h3>${esc(r.title)}</h3><small>${nf(r.cost)} Punkte${p.balance < r.cost ? `, noch ${nf(r.cost - p.balance)}` : ''}</small></div><button data-act="reward" data-v="${esc(r.id)}" aria-label="${esc(r.title)} bearbeiten">Ändern</button><button class="${p.balance >= r.cost ? 'pay' : ''}" data-act="redeem" data-v="${esc(r.id)}" ${p.balance < r.cost ? 'disabled' : ''}>Holen</button></li>`).join('') || '<li>Noch keine Belohnung angelegt.</li>'}</ul>
-<small>Tipp: Legt die Belohnungen zu zweit fest. Dann freut ihr euch beide drauf.</small></section>
-<section class="note"><h2>${euro(money)} nicht verraucht</h2><p>In einem Jahr wären das ${euro((state.settings.cigsPerDay * state.settings.packPrice / state.settings.packSize) * 365)}.</p></section>
-<section><h2>Abzeichen</h2><div class="badges">${C.badges(state, now).map((b) => `<div class="${b.done ? 'done' : ''}"><h3>${b.title}</h3><small>${b.text}</small></div>`).join('')}</div></section></div>`;
+  const now = Date.now(), p = C.points(state, now), open = state.events.filter((e) => e.type === 'redeem' && !e.used);
+  const views = {
+    wishes: () => `<ul class="list" data-fit="wishes">${state.rewards.map((r) => `<li><div><h3>${esc(r.title)}</h3><small>${nf(r.cost)} Punkte${p.balance < r.cost ? `, noch ${nf(r.cost - p.balance)}` : ''}</small></div><button class="edit" data-act="reward" data-v="${esc(r.id)}" aria-label="${esc(r.title)} bearbeiten">Ändern</button><button class="${p.balance >= r.cost ? 'pay' : ''}" data-act="redeem" data-v="${esc(r.id)}" ${p.balance < r.cost ? 'disabled' : ''}>Holen</button></li>`).join('') || '<li>Noch keine Belohnung angelegt.</li>'}</ul><button class="go last" data-act="reward">Neue Belohnung</button>`,
+    vouchers: () => (open.length ? `<ul class="list" data-fit="vouchers">${open.map(voucher).join('')}</ul>` : '<p class="soft">Noch kein Gutschein offen. Hol dir unter "Wünsche" eine Belohnung, dann liegt sie hier bereit.</p>'),
+    badges: () => `<div class="badges" data-fit="badges">${C.badges(state, now).map((b) => `<div class="${b.done ? 'done' : ''}"><h3>${b.title}</h3><small>${b.text}</small></div>`).join('')}</div>`,
+  };
+  return `<div class="page"><div class="row"><h1>${nf(p.balance)} Punkte</h1><button data-act="open" data-v="earn">Wofür?</button></div>
+${segments('belohnung', [['wishes', 'Wünsche'], ['vouchers', `Gutscheine${open.length ? ` (${open.length})` : ''}`], ['badges', 'Abzeichen']])}${views[seg.belohnung]()}</div>`;
 }
 
 function verlauf() {
   const now = Date.now(), st = C.stats(state), days = C.lastDays(state, now), max = Math.max(4, ...days.map((d) => d.won + d.smoked));
   const sel = days.find((d) => d.key === chartDay) ?? days[days.length - 1];
   const weights = state.events.filter((e) => e.type === 'weight');
-  const log = [...state.events].filter((e) => ['craving', 'smoke', 'weight'].includes(e.type)).reverse().slice(0, 30);
   const best = Math.max(C.bestStreak(state), C.isPrep(state, now) ? 0 : (now - C.smokeFreeSince(state)) / C.DAY);
-  return `<div class="wrap"><section><h1>${st.total ? `${st.won} von ${st.total} Hiepern besiegt` : 'Noch kein Hieper besiegt'}</h1>
-<p>${st.total ? `Im Schnitt fällt er durch Bewegung von Stärke ${nf(st.before, 1)} auf ${nf(st.after, 1)}. ` : 'Sobald du den ersten geschafft hast, siehst du hier, wann er kommt und was hilft. '}Längste rauchfreie Zeit: ${duration(best * C.DAY).filter(Boolean).join(' ').replace(/\.$/, '')}.</p></section>
-<section><h2>Die letzten 14 Tage</h2><div class="legend"><span><i class="won"></i>Hieper besiegt</span><span><i class="smoked"></i>Geraucht</span></div>
+  const views = {
+    days: () => `<p>${st.total ? `Im Schnitt fällt er durch Bewegung von Stärke ${nf(st.before, 1)} auf ${nf(st.after, 1)}. ` : ''}Längste rauchfreie Zeit: ${duration(best * C.DAY).filter(Boolean).join(' ').replace(/\.$/, '')}.</p>
+<div class="legend"><span><i class="won"></i>Hieper besiegt</span><span><i class="smoked"></i>Geraucht</span></div>
 <div class="chart">${days.map((d) => `<button data-act="day" data-v="${d.key}" class="${d === sel ? 'on' : ''}" aria-label="${date(d.t)}: ${d.won} besiegt, ${d.smoked} geraucht" title="${date(d.t)}: ${d.won} besiegt, ${d.smoked} geraucht">${d.smoked ? `<i class="smoked" style="height:${(d.smoked / max) * 100}%"></i>` : ''}${d.won ? `<i class="won" style="height:${(d.won / max) * 100}%"></i>` : ''}</button>`).join('')}</div>
-<div class="axis"><small>${date(days[0].t)}</small><small>heute</small></div><p><b>${date(sel.t)}:</b> ${sel.won} besiegt, ${sel.smoked} geraucht</p></section>
-${st.triggers.length ? `<section><h2>Am häufigsten kommt er bei: ${st.triggers[0][0]}</h2><div class="bars">${st.triggers.map(([n, x]) => `<span>${esc(n)}</span><i style="width:${(x / st.triggers[0][1]) * 100}%"></i><b>${x}</b>`).join('')}</div></section>` : ''}
-${weights.length ? `<section><h2>Waage</h2>${state.settings.hideWeight ? `<p>${weights.length} Mal gewogen. Die Werte sind ausgeblendet.</p>` : `<p>Zuletzt ${nf(weights.at(-1).kg, 1)} kg am ${date(weights.at(-1).t)}${weights.length > 1 ? `, zuerst ${nf(weights[0].kg, 1)} kg am ${date(weights[0].t)}` : ''}.</p>`}<p class="soft">Ein paar Kilo mehr nach dem Rauchstopp sind normal. Erst rauchfrei werden, alles andere hat Zeit.</p></section>` : ''}
-<section><h2>Einträge</h2><ul class="list">${log.map((e) => `<li><div><h3>${entryTitle(e)}</h3><small>${new Date(e.t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div><button data-act="del" data-v="${esc(e.id)}" aria-label="Eintrag löschen">Löschen</button></li>`).join('') || '<li>Hier stehen später deine letzten 30 Einträge.</li>'}</ul></section></div>`;
+<div class="axis"><small>${date(days[0].t)}</small><small>heute</small></div><p><b>${date(sel.t)}:</b> ${sel.won} besiegt, ${sel.smoked} geraucht</p>`,
+    causes: () => `${st.triggers.length ? `<h2>Am häufigsten: ${st.triggers[0][0]}</h2><div class="bars">${st.triggers.map(([n, x]) => `<span>${esc(n)}</span><i style="width:${(x / st.triggers[0][1]) * 100}%"></i><b>${x}</b>`).join('')}</div>` : '<p class="soft">Wähl beim nächsten Hieper aus, was los war. Dann siehst du hier, wann er am liebsten kommt.</p>'}
+${weights.length ? `<div class="note"><h2>Waage</h2><p>${state.settings.hideWeight ? `${weights.length} Mal gewogen. Die Werte sind ausgeblendet.` : `Zuletzt ${nf(weights.at(-1).kg, 1)} kg am ${date(weights.at(-1).t)}${weights.length > 1 ? `, zuerst ${nf(weights[0].kg, 1)} kg am ${date(weights[0].t)}` : ''}.`}</p><small>Ein paar Kilo mehr nach dem Rauchstopp sind normal. Erst rauchfrei werden, alles andere hat Zeit.</small></div>` : ''}`,
+    log: () => `<ul class="list" data-fit="log">${state.events.filter((e) => ['craving', 'smoke', 'weight'].includes(e.type)).reverse().slice(0, 60).map((e) => `<li><div><h3>${entryTitle(e)}</h3><small>${new Date(e.t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div><button data-act="del" data-v="${esc(e.id)}" aria-label="Eintrag löschen">Löschen</button></li>`).join('') || '<li>Hier stehen später deine Einträge.</li>'}</ul>`,
+  };
+  return `<div class="page"><h1>${st.total ? `${st.won} von ${st.total} Hiepern besiegt` : 'Noch kein Hieper besiegt'}</h1>
+${segments('verlauf', [['days', '14 Tage'], ['causes', 'Auslöser'], ['log', 'Einträge']])}${views[seg.verlauf]()}</div>`;
 }
 
 function entryTitle(e) {
@@ -234,23 +298,9 @@ function entryTitle(e) {
   return `Hieper ${e.won ? 'besiegt' : 'nicht besiegt'}, ${Number(e.before)} auf ${Number(e.after)}${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
 }
 
-function mehr() {
-  const ble = hasBluetooth();
-  return `<div class="wrap"><h1>Mehr</h1>
-<section class="note"><h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp: <a href="tel:08008313131"><b>0800 8 31 31 31</b></a><br><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small></p>
-<p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p></section>
-<section><div class="row"><div><h2>So gehen die Übungen</h2><p class="soft">Alle zum Anschauen, in Ruhe vorab.</p></div><button class="go" data-act="moves">Ansehen</button></div></section>
-<section><h2>Geräte</h2>
-<ul class="list"><li><div><h3>Körperwaage</h3><small>Renpho und baugleiche Modelle mit Bluetooth, oder von Hand eintragen</small></div><button class="go" data-act="weigh">Wiegen</button></li>
-<li><div><h3>Pulsgurt oder Uhr</h3><small>${pulse ? `Verbunden, ${pulse} Schläge pro Minute` : 'Alles, was den Bluetooth-Standard Herzfrequenz sendet. Zeigt den Puls beim Training.'}</small></div><button class="go" data-act="heart" ${ble ? '' : 'disabled'}>${dropHeart ? 'Trennen' : 'Verbinden'}</button></li>
-${native ? `<li><div><h3>Libre-Sensor</h3><small>${sugar ? sugarText() : 'Noch kein Wert. Trag Hieper in GlucoDataHandler als Empfänger der Glucodata-Broadcasts ein.'}</small></div></li>` : ''}<li><div><h3>Handy als Zähler</h3><small>Zählt Kniebeugen und Hampelmänner mit. Den Schalter findest du in der Übung.</small></div></li></ul>
-${ble ? '' : `<p class="soft">${embedded ? 'In dieser Vorschau ist Bluetooth gesperrt.' : 'Dieser Browser kann kein Bluetooth.'} Es klappt mit Chrome auf Android oder am Computer. Auf dem iPhone geht es in Safari nicht, dort trägst du das Gewicht von Hand ein.</p>`}</section>
-<section><h2>Dein Profil</h2><form data-form="profile">${profileFields(state.settings)}
-<label class="check" for="f-hide"><input id="f-hide" name="hideWeight" type="checkbox" ${state.settings.hideWeight ? 'checked' : ''}><span>Gewicht nie anzeigen<br><small>Die Waage zählt trotzdem fürs Spiel.</small></span></label>
-<button class="go">Speichern</button></form></section>
-<section><h2>Deine Daten</h2><p class="soft">Alles liegt nur auf diesem Gerät. Beim Handywechsel nimmst du die Sicherung mit.</p>
-<div class="chips">${embedded ? '' : '<button class="go" data-act="export">Sicherung speichern</button>'}<button class="go" data-act="import">Sicherung laden</button><button class="go" data-act="reset">Alles löschen</button></div><input id="file" type="file" accept="application/json,.json" hidden></section></div>`;
-}
+const MENU = [['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', 'Alle 16 zum Zuschauen'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
+  ['profile', 'Dein Profil', 'Name, Zigaretten, Rauchstopp'], ['health', 'Gesundheit', 'Gelenke, Diabetes, Gewicht'], ['data', 'Deine Daten', 'Sichern, laden, löschen']];
+const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-fit="menu">${MENU.map(([k, n, text]) => `<button data-act="open" data-v="${k}"><span><b>${n}</b><small>${text}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div></div>`;
 
 /* ---------- Der Kampf ---------- */
 
@@ -359,15 +409,12 @@ function closeFight() { stopRound(); fight = null; $('fight').close(); render();
 
 /* ---------- Eingabeblätter ---------- */
 
-function showMoves() {
-  sheet(`<h2>So gehen die Übungen</h2><p>Tipp eine an, dann macht sie es dir vor.</p><div class="moves">${CHALLENGES.map((c) => `<button data-act="demo" data-v="${c.id}">${c.name}</button>`).join('')}</div><button class="go" data-act="shut">Schließen</button>`);
-}
 function showDemo(id) {
   const c = CHALLENGES.find((x) => x.id === id);
-  sheet(`<h2>${c.name}</h2>${coach(c)}<p>${c.how}</p><div class="two"><button data-act="moves">Alle Übungen</button><button class="go" data-act="shut">Schließen</button></div>`);
+  sheet(`<h2>${c.name}</h2>${coach(c)}<p>${c.how}</p><div class="two"><button data-act="open" data-v="moves">Alle Übungen</button><button class="go" data-act="shut">Schließen</button></div>`);
   startCoach($('sheet'));
 }
-function sheet(html) { $('sheet').innerHTML = html; if (!$('sheet').open) $('sheet').showModal(); }
+function sheet(html) { panel = null; $('sheet').innerHTML = html; if (!$('sheet').open) $('sheet').showModal(); fit($('sheet')); }
 const cancel = '<button type="button" data-act="shut">Abbrechen</button>';
 
 function smokeSheet() {
@@ -399,13 +446,21 @@ const act = {
   tab(v) { tab = v; render(); $('view').scrollTop = 0; },
   fight: openFight,
   smoke: smokeSheet,
+  seg(v) { seg[tab] = v; render(); },
+  open: openPanel,
+  page(v, b) { const box = b.closest('#sheet') ?? $('view'), key = box.querySelector('[data-fit]').dataset.fit; pages.set(key, (pages.get(key) ?? 0) + Number(v)); fit(box); },
+  step(v, b) {
+    const f = b.closest('form'), fields = f.querySelectorAll('fieldset')[f.dataset.step - 1];
+    if (v === '1' && [...fields.querySelectorAll('input')].some((x) => !x.reportValidity())) return;
+    f.dataset.step = Math.min(STEPS, Math.max(1, Number(f.dataset.step) + Number(v)));
+    $('view').scrollTop = 0;
+  },
   day(v) { chartDay = Number(v); render(); },
   place(v) { fight.place = v; state.settings.place = v; save(); drawFight(); },
   trigger(v) { fight.trigger = fight.trigger === v ? '' : v; drawFight(); },
   strength(v) { fight.before = fight.now = Number(v); act.again(); },
   sugar(v) { fight.calm = v !== 'ok'; if (v === 'ok') nextChallenge(); else fight.step = v; drawFight(); },
   calm() { nextChallenge(); drawFight(); },
-  moves: () => showMoves(),
   demo: (id) => showDemo(id),
   swap() { nextChallenge(); drawFight(); },
   go, rep,
@@ -434,14 +489,14 @@ const act = {
   abort() { closeFight(); },
   close: closeFight,
   shut() { $('sheet').close(); },
-  checkin() { add({ type: 'checkin' }); buzz(30); render(); },
+  checkin() { add({ type: 'checkin' }); buzz(30); render(); refreshPanel(); },
   quest(v) {
     const now = Date.now(), q = S.quests(state, now), x = q.list.find((y) => y.id === v);
     if (x && !q.chest) {
       if (x.done) { state.events = state.events.filter((e) => !(e.type === 'quest' && e.q === v && C.dayKey(e.t) === C.dayKey(now))); save(); } else { add({ type: 'quest', q: v }); buzz(30); }
     }
-    render();
-    $('view').querySelector(`[data-act=quest][data-v="${v}"]`)?.focus({ preventScroll: true });
+    render(); refreshPanel();
+    $('sheet').querySelector(`[data-act=quest][data-v="${v}"]`)?.focus({ preventScroll: true });
   },
   chest() {
     if (!S.quests(state, Date.now()).ready) return render();
@@ -474,23 +529,23 @@ const act = {
     try {
       dropHeart = await connectHeart({
         onPulse(p) { pulse = p; },
-        onClose() { pulse = null; dropHeart = null; if (tab === 'mehr' && !fight) render(); },
+        onClose() { pulse = null; dropHeart = null; refreshPanel(); },
       });
       toast('Pulsmesser verbunden.');
-      render();
+      refreshPanel();
     } catch (e) { bleError(e); }
   },
   reward: (v) => rewardSheet(v),
   delreward(v) { state.rewards = state.rewards.filter((r) => r.id !== v); save(); $('sheet').close(); render(); },
   redeem(v) {
     const r = state.rewards.find((x) => x.id === v);
-    confirmSheet(esc(r.title), `Für ${nf(r.cost)} Punkte holen? Du bekommst einen Gutschein, den du auf der Startseite findest.`, 'buy', 'Holen', v);
+    confirmSheet(esc(r.title), `Für ${nf(r.cost)} Punkte holen? Du bekommst einen Gutschein, der dann unter Gutscheine liegt.`, 'buy', 'Holen', v);
   },
   buy(v) {
     const r = state.rewards.find((x) => x.id === v);
     if (!r || C.points(state, Date.now()).balance < r.cost) return;
     add({ type: 'redeem', rewardId: r.id, title: r.title, cost: r.cost, used: false });
-    $('sheet').close(); render(); toast('Verdient. Der Gutschein liegt auf der Startseite.');
+    seg.belohnung = 'vouchers'; $('sheet').close(); render(); toast('Verdient. Hier liegt dein Gutschein.');
   },
   use(v) { state.events.find((e) => e.id === v).used = true; save(); render(); toast('Eingelöst. Viel Spaß!'); },
   del: (v) => confirmSheet('Eintrag löschen?', 'Punkte und Zeiten werden neu berechnet.', 'delyes', 'Löschen', v),
@@ -510,20 +565,26 @@ const act = {
 
 const forms = {
   profile(d) {
-    const s = { ...state.settings, name: d.name.trim(), gentle: 'gentle' in d, diabetes: 'diabetes' in d, sugarLow: parseNum(d.sugarLow), sugarHigh: parseNum(d.sugarHigh) };
-    if (!C.validLimits(s.sugarLow, s.sugarHigh)) return toast('Bitte prüf die Zuckergrenzen: unten 70 bis 180, oben höchstens 350 mg/dl.');
-    if (state.settings.onboarded) s.hideWeight = 'hideWeight' in d;
-    for (const k of ['cigsPerDay', 'packPrice', 'packSize']) {
-      s[k] = parseNum(d[k]);
-      if (!(s[k] > 0 && s[k] < 1000)) return toast('Bitte prüf die Zahlen bei Zigaretten und Preis.');
+    const s = { ...state.settings };
+    if (d.part !== 'health') {
+      s.name = d.name.trim();
+      for (const k of ['cigsPerDay', 'packPrice', 'packSize']) {
+        s[k] = parseNum(d[k]);
+        if (!(s[k] > 0 && s[k] < 1000)) return toast('Bitte prüf die Zahlen bei Zigaretten und Preis.');
+      }
+      s.quitAt = new Date(d.quitAt).getTime();
+      if (!Number.isFinite(s.quitAt)) return toast('Bitte gib einen Zeitpunkt für den Rauchstopp an.');
     }
-    s.quitAt = new Date(d.quitAt).getTime();
-    if (!Number.isFinite(s.quitAt)) return toast('Bitte gib einen Zeitpunkt für den Rauchstopp an.');
+    if (d.part !== 'basic') {
+      Object.assign(s, { gentle: 'gentle' in d, diabetes: 'diabetes' in d, sugarLow: parseNum(d.sugarLow), sugarHigh: parseNum(d.sugarHigh) });
+      if (!C.validLimits(s.sugarLow, s.sugarHigh)) return toast('Bitte prüf die Zuckergrenzen: unten 70 bis 180, oben höchstens 350 mg/dl.');
+      if (d.part === 'health') s.hideWeight = 'hideWeight' in d;
+    }
     const first = !state.settings.onboarded;
     state.settings = { ...s, onboarded: true };
     save();
     if (first) { tab = 'heute'; navigator.storage?.persist?.().catch(() => {}); }
-    render();
+    $('sheet').close(); render();
     if (first) $('view').scrollTop = 0; else toast('Gespeichert.');
   },
   smoke(d) {
@@ -572,6 +633,9 @@ addEventListener('change', async (e) => {
 $('fight').addEventListener('cancel', (e) => { e.preventDefault(); closeFight(); });
 $('sheet').addEventListener('close', () => { dropScale?.(); dropScale = null; if (!$('sheet').open) $('sheet').innerHTML = ''; setTimeout(celebrate, 60); });
 // Zweites Fenster derselben App: neuesten Stand übernehmen
+let resized;
+addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { fit($('view')); if ($('sheet').open) fit($('sheet')); }, 80); });
+document.fonts?.ready.then(() => fit($('view')));
 addEventListener('storage', (e) => { if (e.key === KEY && !fight) { state = load(); render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !fight && !$('sheet').open && tab === 'heute') render(); });
 

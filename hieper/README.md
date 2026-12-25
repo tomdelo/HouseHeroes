@@ -56,6 +56,13 @@ Unter [`../android`](../android/README.md) liegt die Android-App mit Uhren-App.
 Sie zeigt genau diese Oberfläche und ergänzt Bluetooth, Zuckerwert und Uhr über
 `js/native.js`.
 
+## Eine Seite je Bereich
+
+Jeder Bereich passt ohne Scrollen auf den Bildschirm (geprüft ab 360 x 640). Details
+stehen in `PANELS` und öffnen sich als Blatt von unten. Listen mit `data-fit` teilt
+`fit()` in Seiten auf, wenn sie zu lang sind. Nur bei sehr großer Schrift oder
+offener Tastatur kann gescrollt werden.
+
 ## Dranbleib-Serie und Tagesaufgaben
 
 `js/streak.js`. Ein Tag zählt, sobald etwas eingetragen wird, auch eine Zigarette:
