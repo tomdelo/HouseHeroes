@@ -51,7 +51,7 @@ function withSeries(fn, cheer = true) {
 function syncWatch() {
   const s = state.settings;
   if (!native || !s.onboarded) return;
-  native.call('sync', { quitAt: s.quitAt, since: C.smokeFreeSince(state), points: C.points(state, Date.now()).balance, gentle: s.gentle, diabetes: s.diabetes, sugarLow: s.sugarLow, sugarHigh: s.sugarHigh }).catch((e) => console.warn('Uhr nicht erreichbar', e));
+  native.call('sync', { quitAt: s.quitAt, since: C.smokeFreeSince(state), points: C.points(state, Date.now()).balance, gentle: s.gentle, diabetes: s.diabetes, sugarLow: s.sugarLow, sugarHigh: s.sugarHigh, look: s.look }).catch((e) => console.warn('Uhr nicht erreichbar', e));
 }
 async function fetchWatch() {
   const list = await native.call('watchResults');
@@ -85,7 +85,21 @@ const ICONS = {
 };
 const TABS = { heute: 'Heute', belohnung: 'Belohnung', verlauf: 'Verlauf', mehr: 'Mehr' };
 
+let shownLook = null;
+function paintLook() {
+  const { look } = state.settings, root = document.documentElement, meta = document.querySelector('meta[name=theme-color]');
+  root.dataset.look = look;
+  const color = getComputedStyle(meta).color, [r, g, b] = color.match(/[\d.]+/g).map(Number);
+  if (shownLook === look + color) return;
+  shownLook = look + color;
+  meta.content = color;
+  // Android färbt damit Status- und Navigationsleiste, auch beim nächsten Start.
+  native?.call('look', { r, g, b, night: matchMedia('(prefers-color-scheme:dark)').matches, light: (r * 299 + g * 587 + b * 114) / 1000 > 140 }).catch((e) => console.warn('Leisten nicht gefärbt', e));
+}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paintLook);
+
 function render() {
+  paintLook();
   const on = state.settings.onboarded;
   $('nav').hidden = !on;
   $('nav').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-act="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${n}${k === 'belohnung' && state.events.some((e) => e.type === 'redeem' && !e.used) ? '<i class="dot" title="Gutschein offen"></i>' : ''}</button>`).join('');
@@ -131,7 +145,7 @@ function heute() {
   return `<div class="home"><header class="hero">
 <div class="top"><span>${s.name ? `Hallo ${esc(s.name)}` : 'Hallo'}</span><button class="purse" data-act="tab" data-v="belohnung" aria-label="${p.balance} Punkte, zu den Belohnungen">${nf(p.balance)} Punkte</button></div>
 <div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
-${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="stage">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</div>
+${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<button class="stage" data-act="poke" aria-label="Hieper antippen">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button>
 <button class="big" data-act="fight">Ich hab Hieper!</button>
 <button class="link" data-act="smoke">Ich habe geraucht</button></header>
 <div class="tiles">
@@ -166,6 +180,7 @@ const PANELS = {
 <ul class="list path" data-fit="body">${C.BODY.map(([d, when, text], i) => `<li class="${d <= days ? 'done' : i === next ? 'next' : ''}"><div><h3>${when}</h3><span class="soft">${text}</span></div></li>`).join('')}</ul><small>Durchschnittswerte nach WHO, bei dir kann es schneller oder langsamer gehen.</small>`;
   },
   earn: () => `<h2>So sammelst du Punkte</h2><ul class="list">${[['Hieper besiegt', C.POINTS.craving], ['Jede Sportrunde dabei', C.POINTS.round], ['Ein rauchfreier Tag', C.POINTS.day], ['Einmal pro Woche wiegen', C.POINTS.weighIn], ['Truhe, einmal am Tag', '10 bis 40']].map(([n, x]) => `<li><span>${n}</span><b>+${x}</b></li>`).join('')}</ul><p>Eine Zigarette kostet dich keine Punkte.</p>`,
+  looks: () => `<h2>Deine Farben</h2><div class="looks">${Object.entries(C.LOOKS).map(([k, n]) => `<button data-look="${k}" data-act="look" data-v="${k}" aria-pressed="${k === state.settings.look}">${n}<span>${['field', 'act', 'won', 'smoked'].map((c) => `<i style="background:var(--${c})"></i>`).join('')}</span>${k === state.settings.look ? monster('happy') : ''}</button>`).join('')}</div>`,
   help: () => `<h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp:</p><a class="big call" href="tel:08008313131">0800 8 31 31 31</a><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small>
 <p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p>`,
   moves: () => `<h2>So gehen die Übungen</h2><div class="moves" data-fit="moves">${CHALLENGES.map((c) => `<button data-act="demo" data-v="${c.id}">${c.name}</button>`).join('')}</div>`,
@@ -298,7 +313,7 @@ function entryTitle(e) {
   return `Hieper ${e.won ? 'besiegt' : 'nicht besiegt'}, ${Number(e.before)} auf ${Number(e.after)}${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
 }
 
-const MENU = [['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', 'Alle 16 zum Zuschauen'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
+const MENU = [['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', 'Alle 16 zum Zuschauen'], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
   ['profile', 'Dein Profil', 'Name, Zigaretten, Rauchstopp'], ['health', 'Gesundheit', 'Gelenke, Diabetes, Gewicht'], ['data', 'Deine Daten', 'Sichern, laden, löschen']];
 const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-fit="menu">${MENU.map(([k, n, text]) => `<button data-act="open" data-v="${k}"><span><b>${n}</b><small>${text}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div></div>`;
 
@@ -446,6 +461,13 @@ const act = {
   tab(v) { tab = v; render(); $('view').scrollTop = 0; },
   fight: openFight,
   smoke: smokeSheet,
+  look(v) { state.settings.look = v; save(); buzz(20); render(); openPanel('looks'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
+  poke(_, b) { // Maskottchen antippen
+    if (b.dataset.busy) return;
+    const before = b.innerHTML, size = b.querySelector('.monster').style.getPropertyValue('--s');
+    b.dataset.busy = 1; b.innerHTML = monster('happy', Number(size)); b.classList.add('hit'); buzz(20);
+    setTimeout(() => { b.innerHTML = before; b.classList.remove('hit'); delete b.dataset.busy; }, 2200);
+  },
   seg(v) { seg[tab] = v; render(); },
   open: openPanel,
   page(v, b) { const box = b.closest('#sheet') ?? $('view'), key = box.querySelector('[data-fit]').dataset.fit; pages.set(key, (pages.get(key) ?? 0) + Number(v)); fit(box); },

@@ -56,6 +56,16 @@ Unter [`../android`](../android/README.md) liegt die Android-App mit Uhren-App.
 Sie zeigt genau diese Oberfläche und ergänzt Bluetooth, Zuckerwert und Uhr über
 `js/native.js`.
 
+## Maskottchen und Farbwelten
+
+`js/monster.js` zeichnet den Hieper als SVG in den Stimmungen `angry`, `dizzy`, `sleep`
+und `happy`. Nach Änderungen `node tools/export-art.mjs` ausführen (braucht Playwright),
+das erneuert App-Symbole und die Bilder der Uhr.
+
+Die Farbwelten stehen in `app.css` als `[data-look=...]`, jeweils hell und dunkel. Neue
+Welten auch in `LOOKS` (`js/core.js`) und in `Looks` der Uhr (`Screens.kt`) eintragen.
+Die Tests prüfen Lesbarkeit und ob Uhr und Handy übereinstimmen.
+
 ## Eine Seite je Bereich
 
 Jeder Bereich passt ohne Scrollen auf den Bildschirm (geprüft ab 360 x 640). Details

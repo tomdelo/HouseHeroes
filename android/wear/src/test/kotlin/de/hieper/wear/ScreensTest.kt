@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import de.hieper.core.*
@@ -82,6 +83,22 @@ class ScreensTest {
         show(); shot("10-atmen")
         fight = Fight(step = Step.Go(Training.all.first { it.id == "jack" }, 25, 7), after = 3)
         shot("11-hampelmann")
+    }
+
+    @Test fun `Uhr trägt die Farbwelt vom Handy`() {
+        val css = File("../../hieper/app.css").readText()
+        for ((name, look) in Looks) {
+            val block = css.substringAfter("[data-look=$name]{").substringBefore("}")
+            fun has(key: String, c: androidx.compose.ui.graphics.Color) {
+                val hex = Regex("--$key:(?:light-dark\\()?#([0-9a-f]+)").find(block)!!.groupValues[1].let { if (it.length == 3) it.map { x -> "$x$x" }.joinToString("") else it }
+                assertEquals("$name $key", hex, "%06x".format(c.toArgb() and 0xFFFFFF))
+            }
+            has("field", look.field); has("on-field", look.ink); has("act", look.act); has("on-act", look.onAct); has("dark", look.dark)
+        }
+        var p by mutableStateOf(phone)
+        fight = Fight(step = Step.Go(Training.all.first { it.id == "jack" }, 25, 7), after = 3)
+        rule.setContent { Screens(p, null, now, fight, 0, {}, {}, {}, { null }) }
+        for (name in Looks.keys) { p = phone.copy(look = name); shot("look-$name") }
     }
 
     @Test fun `Ohne Handy kommt ein Hinweis`() { show(null); rule.onNodeWithText("Hieper!").assertDoesNotExist() }

@@ -16,12 +16,25 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.Image
 import androidx.wear.compose.material3.*
 import de.hieper.core.*
 
-private val Coral = Color(0xFFFF6B57)
-private val Lime = Color(0xFFE6FF4F)
-private val Dark = Color(0xFF2B1230)
+/** Dieselben Farbwelten wie in hieper/app.css. */
+data class Look(val field: Color, val ink: Color, val act: Color, val onAct: Color, val dark: Color)
+private fun look(field: Long, ink: Long, act: Long, onAct: Long, dark: Long) = Look(Color(field), Color(ink), Color(act), Color(onAct), Color(dark))
+private val Koralle = look(0xFFFF6B57, 0xFF2B1230, 0xFFE6FF4F, 0xFF2B1230, 0xFF2B1230)
+val Looks = mapOf(
+    "koralle" to Koralle,
+    "polarlicht" to look(0xFF5A35E8, 0xFFFFFFFF, 0xFF5CFFB8, 0xFF0C2B3A, 0xFF1B1046),
+    "flamingo" to look(0xFFFF8AC6, 0xFF3D0A35, 0xFFFFF04A, 0xFF3D0A35, 0xFF3D0A35),
+    "lagune" to look(0xFF2FD6C8, 0xFF04303A, 0xFFFFC02E, 0xFF04303A, 0xFF04303A),
+    "safran" to look(0xFFFFB629, 0xFF3A0D2C, 0xFFFF5FA8, 0xFF3A0D2C, 0xFF3A0D2C),
+)
+private val LocalLook = staticCompositionLocalOf { Koralle }
 private val Smoke = Color(0xFFF4EEF8)
 
 @Composable fun Screens(
@@ -29,10 +42,11 @@ private val Smoke = Color(0xFFF4EEF8)
     onHieper: () -> Unit, onChange: (Fight) -> Unit, onClose: () -> Unit, gate: () -> Gate?,
 ) {
     val gentle = phone?.gentle == true
-    val ground = if (fight == null) Color.Black else Coral
-    val ink = if (fight == null) Color.White else Dark
+    val look = Looks[phone?.look] ?: Koralle
+    val ground = if (fight == null) Color.Black else look.field
+    val ink = if (fight == null) Color.White else look.ink
     MaterialTheme {
-        CompositionLocalProvider(LocalContentColor provides ink) {
+        CompositionLocalProvider(LocalContentColor provides ink, LocalLook provides look) {
             Box(Modifier.fillMaxSize().background(ground)) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(key(fight?.step?.let { it::class }) { rememberScrollState() }).padding(horizontal = 22.dp, vertical = 26.dp),
@@ -65,7 +79,7 @@ private val Smoke = Color(0xFFF4EEF8)
                             Quiet("Hab ihn im Griff") { onChange(fight.win()) }
                         }
                         Step.Done -> {
-                            Hieper(0.6f, Modifier.size(56.dp)); Title("Besiegt!")
+                            Hieper(1f, Modifier.size(64.dp), R.drawable.hieper_sleep); Title("Besiegt!")
                             Body("+${10 + 5 * minOf(fight.rounds, 3)} Punkte")
                             Pill("Weiter", onClose)
                         }
@@ -141,28 +155,21 @@ private val Smoke = Color(0xFFF4EEF8)
 @Composable private fun Title(t: String, size: Int = 22) = Text(t, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
 @Composable private fun Body(t: String) = Text(t, fontSize = 14.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
 
-@Composable private fun Pill(t: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Dark)) {
+@Composable private fun Pill(t: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = LocalLook.current.act, contentColor = LocalLook.current.onAct)) {
     Text(t, Modifier.fillMaxWidth(), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
 }
-@Composable private fun Quiet(t: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Dark, contentColor = Color.White)) {
+@Composable private fun Quiet(t: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = LocalLook.current.dark, contentColor = Color.White)) {
     Text(t, Modifier.fillMaxWidth(), fontSize = 14.sp, textAlign = TextAlign.Center)
 }
 
 @Composable private fun Numbers(onPick: (Int) -> Unit) {
     for (row in listOf(1..3, 4..5)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (n in row) Box(Modifier.size(45.dp).clip(CircleShape).background(Dark).clickable { onPick(n) }.semantics { role = Role.Button; contentDescription = "Stärke $n von 5" }, Alignment.Center) {
+        for (n in row) Box(Modifier.size(45.dp).clip(CircleShape).background(LocalLook.current.dark).clickable { onPick(n) }.semantics { role = Role.Button; contentDescription = "Stärke $n von 5" }, Alignment.Center) {
             Text("$n", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-@Composable private fun Hieper(size: Float, modifier: Modifier) = Canvas(modifier) {
-    val u = this.size.minDimension / 200f
-    drawContext.transform.scale(size, size, Offset(center.x, this.size.height))
-    for ((x, y, r) in listOf(Triple(100, 118, 58), Triple(56, 128, 36), Triple(146, 126, 38), Triple(70, 82, 36), Triple(128, 78, 40), Triple(100, 58, 30), Triple(84, 150, 34), Triple(124, 150, 32)))
-        drawCircle(Smoke, r * u, Offset(x * u, y * u))
-    for (x in listOf(80, 120)) { drawCircle(Color(0xFFFFE14D), 11 * u, Offset(x * u, 108 * u)); drawCircle(Dark, 5 * u, Offset(x * u, 110 * u)) }
-    drawLine(Dark, Offset(64 * u, 86 * u), Offset(90 * u, 98 * u), 7 * u, StrokeCap.Round)
-    drawLine(Dark, Offset(136 * u, 86 * u), Offset(110 * u, 98 * u), 7 * u, StrokeCap.Round)
-    drawArc(Dark, 200f, 140f, false, Offset(80 * u, 130 * u), androidx.compose.ui.geometry.Size(40 * u, 26 * u), style = Stroke(7 * u, cap = StrokeCap.Round))
-}
+@Composable private fun Hieper(size: Float, modifier: Modifier, image: Int = R.drawable.hieper_angry) = Image(
+    painterResource(image), null, modifier.graphicsLayer { scaleX = size; scaleY = size; transformOrigin = TransformOrigin(0.5f, 1f) },
+)

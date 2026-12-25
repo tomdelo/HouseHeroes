@@ -12,7 +12,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import android.content.res.Configuration
+import android.graphics.Color
 import androidx.webkit.WebViewAssetLoader
 import de.hieper.core.Link
 import org.json.JSONArray
@@ -22,6 +25,7 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var ble: Ble
+    private lateinit var frame: FrameLayout
     private var afterPermission: ((Boolean) -> Unit)? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var export: Pair<String, Reply>? = null
@@ -47,8 +51,10 @@ class MainActivity : ComponentActivity() {
         ble = Ble(this) { type, json -> emit(type, json.toString()) }
         web = WebView(this)
         // Statusleiste, Navigationsleiste und Tastatur freihalten. Der Rahmen ist nötig, WebView ignoriert Innenabstand.
-        val frame = FrameLayout(this).apply { addView(web) }
+        frame = FrameLayout(this).apply { addView(web) }
         setContentView(frame)
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        getSharedPreferences("look", MODE_PRIVATE).run { if (contains("color") && getBoolean("night", false) == night) paintBars(getInt("color", 0), getBoolean("light", true)) }
         ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val i = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(i.left, i.top, i.right, i.bottom)
@@ -91,6 +97,13 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /** Färbt den Bereich hinter Status- und Navigationsleiste passend zur Farbwelt. */
+    private fun paintBars(color: Int, light: Boolean) {
+        frame.setBackgroundColor(color)
+        web.setBackgroundColor(color)
+        WindowCompat.getInsetsController(window, frame).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+    }
+
     private fun emit(type: String, json: String) {
         if (!isDestroyed) web.evaluateJavascript("window.hieperNative?.event(${JSONObject.quote(type)}, $json)", null)
     }
@@ -109,6 +122,12 @@ class MainActivity : ComponentActivity() {
             "glucose" -> reply(Result.success(Store.glucose(this)?.let { JSONObject(Store.json(it)) }))
             "sync" -> sendToWatch(this, Link.STATE, a.toString()).addOnCompleteListener {
                 reply(if (it.isSuccessful) Result.success(true) else Result.failure(it.exception ?: Exception("Uhr nicht erreichbar")))
+            }
+            "look" -> {
+                val color = Color.rgb(a.getInt("r"), a.getInt("g"), a.getInt("b"))
+                getSharedPreferences("look", MODE_PRIVATE).edit().putInt("color", color).putBoolean("light", a.getBoolean("light")).putBoolean("night", a.getBoolean("night")).apply()
+                paintBars(color, a.getBoolean("light"))
+                reply(Result.success(true))
             }
             "watchResults" -> reply(Result.success(Store.results(this)))
             "watchAck" -> { Store.ackResults(this, strings(a.getJSONArray("ids")).toSet()); reply(Result.success(true)) }

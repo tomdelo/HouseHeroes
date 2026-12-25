@@ -11,7 +11,7 @@ import java.util.UUID
 /** Was das Handy über den Spielstand mitteilt. */
 data class PhoneState(
     val quitAt: Long, val since: Long, val points: Int, val gentle: Boolean,
-    val diabetes: Boolean, val low: Int, val high: Int,
+    val diabetes: Boolean, val low: Int, val high: Int, val look: String = "",
 )
 
 object Phone {
@@ -22,7 +22,7 @@ object Phone {
     fun store(c: Context, path: String, json: String) { JSONObject(json); prefs(c).edit { putString(path, json) } }
 
     fun state(c: Context): PhoneState? = prefs(c).getString(Link.STATE, null)?.let(::JSONObject)?.run {
-        PhoneState(getLong("quitAt"), getLong("since"), optInt("points"), optBoolean("gentle"), optBoolean("diabetes"), optInt("sugarLow", 100), optInt("sugarHigh", 250))
+        PhoneState(getLong("quitAt"), getLong("since"), optInt("points"), optBoolean("gentle"), optBoolean("diabetes"), optInt("sugarLow", 100), optInt("sugarHigh", 250), optString("look"))
     }
 
     fun glucose(c: Context): Glucose? = prefs(c).getString(Link.GLUCOSE, null)?.let(::JSONObject)?.run {

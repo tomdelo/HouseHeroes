@@ -11,7 +11,7 @@ export function newState() {
     v: 1,
     settings: {
       name: '', cigsPerDay: 20, packPrice: 8.5, packSize: 20, quitAt: null,
-      gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', cheered: '', onboarded: false,
+      gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', look: 'koralle', cheered: '', onboarded: false,
     },
     events: [],
     rewards: [
@@ -57,6 +57,9 @@ export function addWatchResult(state, r) {
 }
 
 // Prüft gespeicherte oder importierte Daten und ergänzt fehlende Felder.
+// Farbwelten, die Farben selbst stehen in app.css.
+export const LOOKS = { koralle: 'Koralle', polarlicht: 'Polarlicht', flamingo: 'Flamingo', lagune: 'Lagune', safran: 'Safran' };
+
 export function normalize(raw) {
   if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.events) || !Array.isArray(raw.rewards)) return null;
   const base = newState();
@@ -70,6 +73,7 @@ export function normalize(raw) {
   s.quitAt = Number.isFinite(s.quitAt) ? s.quitAt : null;
   if (s.quitAt === null) s.onboarded = false;
   s.name = String(s.name ?? '').slice(0, 40);
+  if (!Object.hasOwn(LOOKS, s.look)) s.look = 'koralle';
   s.cheered = String(s.cheered ?? '').slice(0, 40);
   const num = (x) => (Number.isFinite(x) ? x : 0);
   const events = raw.events
