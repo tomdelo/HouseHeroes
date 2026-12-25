@@ -1,6 +1,7 @@
 import * as C from './core.js';
 import { CHALLENGES, PLACES, pick, target } from './challenges.js';
 import { play } from './figure.js';
+import * as S from './streak.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
 import { native } from './native.js';
@@ -31,10 +32,19 @@ function save() {
 }
 function add(event) {
   const e = { id: C.newId(), t: Date.now(), ...event };
-  state.events.push(e);
-  state.events.sort((a, b) => a.t - b.t);
+  withSeries(() => {
+    state.events.push(e);
+    state.events.sort((a, b) => a.t - b.t);
+  }, e.type !== 'smoke'); // nach einer Zigarette wird nicht gefeiert, die Serie zählt trotzdem
   save();
   return e;
+}
+// Merkt sich eine Feier, wenn die Serie durch fn einen Meilenstein erreicht
+const cheers = [];
+function withSeries(fn, cheer = true) {
+  const before = S.streak(state, Date.now()).n, result = fn(), { n } = S.streak(state, Date.now());
+  if (cheer && n > before && S.SERIES_CHEERS.includes(n)) cheers.push({ title: `${n} Tage dabei!`, text: 'Du bleibst dran, Tag für Tag. Genau so wird aus einem Vorsatz eine Gewohnheit.' });
+  return result;
 }
 // Die Uhr bekommt nur, was sie anzeigt, nicht den ganzen Verlauf.
 function syncWatch() {
@@ -45,12 +55,13 @@ function syncWatch() {
 async function fetchWatch() {
   const list = await native.call('watchResults');
   if (!list.length || !state.settings.onboarded) return;
-  const n = list.filter((r) => C.addWatchResult(state, r)).length;
+  const n = withSeries(() => list.filter((r) => C.addWatchResult(state, r)).length);
   save();
   await native.call('watchAck', { ids: list.map((r) => r.id) });
   if (n) { if (!fight && !$('sheet').open) render(); toast(n === 1 ? 'Ein Hieper von der Uhr übernommen.' : `${n} Hieper von der Uhr übernommen.`); }
 }
 const sugarText = () => `${nf(sugar.mgdl)} mg/dl, ${C.sugarTrend(sugar.rate)}, vor ${Math.max(0, Math.round((Date.now() - sugar.time) / 60000))} Min.`;
+const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 let toastTimer;
 function toast(text) {
   $('toast').textContent = text;
@@ -61,7 +72,7 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), 3500);
 }
-const buzz = (p) => navigator.vibrate?.(p);
+const buzz = (p) => navigator.userActivation?.hasBeenActive !== false && navigator.vibrate?.(p);
 
 /* ---------- Seiten ---------- */
 
@@ -81,6 +92,7 @@ function render() {
   $('view').innerHTML = on ? { heute, belohnung, verlauf, mehr }[tab]() : welcome();
   $('view').scrollTop = top;
   if (on && tab === 'heute') tick();
+  setTimeout(celebrate, 60); // nach dem Schließen eines Dialogs
 }
 
 function profileFields(s) {
@@ -104,7 +116,6 @@ function welcome() {
 
 function duration(ms) {
   const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
-  const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   if (d) return [pl(d, 'Tag', 'Tage'), `${h} Std. ${m % 60} Min.`];
   if (h) return [`${h} Std.`, `${m % 60} Min.`];
   return [`${m} Min.`, ''];
@@ -127,6 +138,8 @@ ${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div 
 <div class="wrap">
 ${prep ? `<section><h2>Heute ${smokedToday} von sonst ${s.cigsPerDay} Zigaretten</h2><p class="soft">Jeder besiegte Hieper bis zum Rauchstopp ist Training. Räum bis dahin Aschenbecher und Feuerzeuge weg.</p></section>`
     : `<section class="trio"><div><b>${nf(st.won)}</b><small>Hieper besiegt</small></div><div><b>${nf(save.cigs)}</b><small>nicht geraucht</small></div><div><b>${nf(save.money, save.money < 100 ? 2 : 0)} €</b><small>gespart</small></div></section>`}
+${series(now)}
+${dailyQuests(now)}
 ${open.length ? `<section><h2>Offene Gutscheine</h2><ul class="list">${open.map(voucher).join('')}</ul></section>` : ''}
 <section><div class="row"><h2>Level ${lv.n}: ${lv.title}</h2><small>${nf(lv.to - p.earned)} bis Level ${lv.n + 1}</small></div><div class="meter"><i style="width:${lv.share * 100}%"></i></div></section>
 <section><h2>${lift ? `${nf(kg)} kg mit Kniebeugen bewegt` : 'Wie viel hebst du?'}</h2>
@@ -136,7 +149,48 @@ ${lift ? `<p>Das ist ${lift.have}.${lift.next ? ` Noch ${nf(lift.next.kg - kg)} 
 </div>`;
 }
 
+const SHIELD = '<svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const chestSvg = (open) => `<svg class="chest" viewBox="0 0 64 56" aria-hidden="true">${open
+  ? '<path class="gold" d="M12 28q20-22 40 0z"/><path class="lid" d="M6 20Q8 4 32 4t26 16l-4 4H10z"/>' : '<path class="lid" d="M6 26Q6 8 32 8t26 18z"/>'}<path class="box" d="M6 26h52v22q0 4-4 4H10q-4 0-4-4z"/><path class="band" d="M6 26h52v5H6z"/><rect class="band" x="26" y="24" width="12" height="14" rx="3"/><circle cx="32" cy="31" r="2.5"/></svg>`;
+
+function series(now) {
+  const s = S.streak(state, now), label = { on: 'dabei', shield: 'Schild hat geholfen', off: 'verpasst', open: 'noch offen', none: 'vor deiner Serie' };
+  const text = !s.today ? (s.saved ? 'Gestern hat dein Schutzschild die Serie gerettet. Heute bist du wieder dran.' : 'Heute zählt, sobald du etwas einträgst, eine Aufgabe machst oder kurz Hallo sagst.')
+    : s.shields < S.MAX_SHIELDS ? `Heute zählt. Noch ${pl(s.nextShield, 'Tag', 'Tage')} bis zum nächsten Schutzschild.` : 'Heute zählt. Deine Schutzschilde sind voll.';
+  return `<section class="note series"><div class="row"><h2>${s.n ? `${pl(s.n, 'Tag', 'Tage')} dabei` : 'Deine Dranbleib-Serie'}</h2><span class="shields" role="img" aria-label="${s.shields} von ${S.MAX_SHIELDS} Schutzschilden">${Array.from({ length: S.MAX_SHIELDS }, (_, i) => (i < s.shields ? SHIELD : SHIELD.replace('"shield"', '"shield empty"'))).join('')}</span></div>
+<ol class="week">${S.week(state, now).map((d) => `<li class="${d.status}" aria-label="${date(d.t)}: ${label[d.status]}"><i>${d.status === 'on' ? CHECK : d.status === 'shield' ? SHIELD : ''}</i><small aria-hidden="true">${new Date(d.t).toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</small></li>`).join('')}</ol>
+<p>${text}</p>${s.today ? '' : '<button class="go" data-act="checkin">Hallo, ich bin da</button>'}
+<small>Ein Schild fängt einen vergessenen Tag ab. Eine Zigarette beendet deine Serie nicht.${s.best > s.n ? ` Dein Rekord: ${pl(s.best, 'Tag', 'Tage')}.` : ''}</small></section>`;
+}
+
+function dailyQuests(now) {
+  const q = S.quests(state, now);
+  return `<section><div class="row"><h2>Aufgaben für heute</h2><small>${q.done} von ${q.list.length}</small></div>
+<ul class="list quests">${q.list.map((x) => `<li class="${x.done ? 'done' : ''}"><button data-act="quest" data-v="${x.id}" aria-pressed="${x.done}" ${q.chest ? 'disabled' : ''}><i>${x.done ? CHECK : ''}</i><span>${x.text}</span></button>${x.demo && !x.done ? `<button class="show" data-act="demo" data-v="${x.demo}">Zeig mal</button>` : ''}</li>`).join('')}
+<li class="prize ${q.ready ? 'ready' : ''}">${chestSvg(!!q.chest)}<div><h3>${q.chest ? `${q.chest.points} Punkte aus der Truhe` : q.ready ? 'Deine Truhe ist bereit' : 'Truhe'}</h3><small>${q.chest ? 'Morgen gibt es neue Aufgaben.' : q.ready ? 'Drin sind 10 bis 40 Punkte.' : 'Geht auf, wenn alle drei Aufgaben erledigt sind.'}</small></div>${q.ready ? '<button class="pay" data-act="chest">Öffnen</button>' : ''}</li></ul></section>`;
+}
+
+// Feiert der Reihe nach, aber nie mitten in einem Kampf oder Dialog
+function celebrate() {
+  const s = state.settings, now = Date.now();
+  if (s.onboarded && !C.isPrep(state, now)) {
+    const since = C.smokeFreeSince(state), m = S.freeCheer((now - since) / C.DAY), key = `${since}:${m}`;
+    if (m && s.cheered !== key) {
+      s.cheered = key; save();
+      cheers.push({ title: `${pl(m, 'Tag', 'Tage')} rauchfrei!`, text: 'Das hast du geschafft, Hieper für Hieper. Sei richtig stolz auf dich.' });
+    }
+  }
+  if (!cheers.length || fight || $('sheet').open || document.hidden) return;
+  const c = cheers.shift();
+  sheet(`<div class="cheer"><h1>${c.title}</h1><div class="stage coach"><canvas data-move="cheer" role="img" aria-label="Die Trainerin springt und jubelt"></canvas></div><p>${c.text}</p><button class="big" data-act="shut">Weiter</button></div>`);
+  play($('sheet').querySelector('canvas'), 'cheer');
+  buzz([60, 60, 60, 60, 200]);
+}
+
+let shownDay = null;
 function tick() {
+  if (shownDay !== C.dayKey(Date.now()) && !fight && !$('sheet').open) { shownDay = C.dayKey(Date.now()); if (tab === 'heute' && $('c-main')) render(); }
   if (tab !== 'heute' || !$('c-main')) return;
   const now = Date.now(), prep = C.isPrep(state, now);
   const [a, b] = duration(prep ? state.settings.quitAt - now : now - C.smokeFreeSince(state));
@@ -149,7 +203,7 @@ const voucher = (e) => `<li><div><h3>${esc(e.title)}</h3><small>Verdient am ${da
 function belohnung() {
   const now = Date.now(), p = C.points(state, now), money = C.savings(state, now).money;
   const open = state.events.filter((e) => e.type === 'redeem' && !e.used);
-  return `<div class="wrap"><section><h1>${nf(p.balance)} Punkte</h1><p class="soft">${C.POINTS.craving} pro Hieper plus ${C.POINTS.round} je Sportrunde, ${C.POINTS.day} für jeden rauchfreien Tag. Eine Zigarette kostet dich keine Punkte.</p></section>
+  return `<div class="wrap"><section><h1>${nf(p.balance)} Punkte</h1><p class="soft">${C.POINTS.craving} pro Hieper plus ${C.POINTS.round} je Sportrunde, ${C.POINTS.day} für jeden rauchfreien Tag. Dazu täglich 10 bis 40 aus der Truhe, wenn du deine drei Aufgaben machst. Eine Zigarette kostet dich keine Punkte.</p></section>
 ${open.length ? `<section><h2>Offene Gutscheine</h2><ul class="list">${open.map(voucher).join('')}</ul></section>` : ''}
 <section><div class="row"><h2>Belohnungen</h2><button data-act="reward">Neue anlegen</button></div>
 <ul class="list">${state.rewards.map((r) => `<li><div><h3>${esc(r.title)}</h3><small>${nf(r.cost)} Punkte${p.balance < r.cost ? `, noch ${nf(r.cost - p.balance)}` : ''}</small></div><button data-act="reward" data-v="${esc(r.id)}" aria-label="${esc(r.title)} bearbeiten">Ändern</button><button class="${p.balance >= r.cost ? 'pay' : ''}" data-act="redeem" data-v="${esc(r.id)}" ${p.balance < r.cost ? 'disabled' : ''}>Holen</button></li>`).join('') || '<li>Noch keine Belohnung angelegt.</li>'}</ul>
@@ -162,7 +216,7 @@ function verlauf() {
   const now = Date.now(), st = C.stats(state), days = C.lastDays(state, now), max = Math.max(4, ...days.map((d) => d.won + d.smoked));
   const sel = days.find((d) => d.key === chartDay) ?? days[days.length - 1];
   const weights = state.events.filter((e) => e.type === 'weight');
-  const log = [...state.events].filter((e) => e.type !== 'redeem').reverse().slice(0, 30);
+  const log = [...state.events].filter((e) => ['craving', 'smoke', 'weight'].includes(e.type)).reverse().slice(0, 30);
   const best = Math.max(C.bestStreak(state), C.isPrep(state, now) ? 0 : (now - C.smokeFreeSince(state)) / C.DAY);
   return `<div class="wrap"><section><h1>${st.total ? `${st.won} von ${st.total} Hiepern besiegt` : 'Noch kein Hieper besiegt'}</h1>
 <p>${st.total ? `Im Schnitt fällt er durch Bewegung von Stärke ${nf(st.before, 1)} auf ${nf(st.after, 1)}. ` : 'Sobald du den ersten geschafft hast, siehst du hier, wann er kommt und was hilft. '}Längste rauchfreie Zeit: ${duration(best * C.DAY).filter(Boolean).join(' ').replace(/\.$/, '')}.</p></section>
@@ -317,7 +371,7 @@ function sheet(html) { $('sheet').innerHTML = html; if (!$('sheet').open) $('she
 const cancel = '<button type="button" data-act="shut">Abbrechen</button>';
 
 function smokeSheet() {
-  sheet(`<form data-form="smoke"><h2>Kein Drama.</h2><p>Deine Punkte, dein Level und deine Belohnungen bleiben. Eine Zigarette ist ein Ausrutscher, kein Ende. Die rauchfreie Zeit beginnt neu.</p>
+  sheet(`<form data-form="smoke"><h2>Kein Drama.</h2><p>Deine Punkte, dein Level, deine Belohnungen und deine Dranbleib-Serie bleiben. Eine Zigarette ist ein Ausrutscher, kein Ende. Die rauchfreie Zeit beginnt neu.</p>
 <label for="s-trigger">Was war der Auslöser?<select id="s-trigger" name="trigger"><option value="">Weiß nicht</option>${C.TRIGGERS.map((t) => `<option ${fight?.trigger === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
 <label for="s-when">Wann?<select id="s-when" name="ago"><option value="0">Gerade eben</option><option value="60">Vor einer Stunde</option><option value="180">Vor drei Stunden</option><option value="720">Vor zwölf Stunden</option></select></label>
 <div class="two">${cancel}<button class="go">Eintragen</button></div></form>`);
@@ -380,6 +434,23 @@ const act = {
   abort() { closeFight(); },
   close: closeFight,
   shut() { $('sheet').close(); },
+  checkin() { add({ type: 'checkin' }); buzz(30); render(); },
+  quest(v) {
+    const now = Date.now(), q = S.quests(state, now), x = q.list.find((y) => y.id === v);
+    if (x && !q.chest) {
+      if (x.done) { state.events = state.events.filter((e) => !(e.type === 'quest' && e.q === v && C.dayKey(e.t) === C.dayKey(now))); save(); } else { add({ type: 'quest', q: v }); buzz(30); }
+    }
+    render();
+    $('view').querySelector(`[data-act=quest][data-v="${v}"]`)?.focus({ preventScroll: true });
+  },
+  chest() {
+    if (!S.quests(state, Date.now()).ready) return render();
+    const { points } = add({ type: 'chest', points: S.chestPoints() }), { balance } = C.points(state, Date.now());
+    const next = [...state.rewards].sort((a, b) => a.cost - b.cost).find((r) => r.cost > balance);
+    buzz([40, 40, 120]);
+    sheet(`<div class="cheer">${chestSvg(true)}<p class="gain">+${points} Punkte</p><p>${next ? `Noch ${nf(next.cost - balance)} Punkte bis: ${esc(next.title)}.` : `Du hast jetzt ${nf(balance)} Punkte.`}</p><button class="big" data-act="shut">Weiter</button></div>`);
+    render();
+  },
   weigh: () => weighSheet(),
   async scale(_, btn) {
     btn.disabled = true;
@@ -499,7 +570,7 @@ addEventListener('change', async (e) => {
   confirmSheet('Sicherung laden?', `Sie enthält ${next.events.length} Einträge und ersetzt alles, was jetzt in der App steht.`, 'importyes', 'Laden');
 });
 $('fight').addEventListener('cancel', (e) => { e.preventDefault(); closeFight(); });
-$('sheet').addEventListener('close', () => { dropScale?.(); dropScale = null; $('sheet').innerHTML = ''; });
+$('sheet').addEventListener('close', () => { dropScale?.(); dropScale = null; if (!$('sheet').open) $('sheet').innerHTML = ''; setTimeout(celebrate, 60); });
 // Zweites Fenster derselben App: neuesten Stand übernehmen
 addEventListener('storage', (e) => { if (e.key === KEY && !fight) { state = load(); render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !fight && !$('sheet').open && tab === 'heute') render(); });

@@ -63,6 +63,23 @@ section{display:grid;gap:12px}
 .badges small{display:block;line-height:1.35}
 .note{background:var(--card);border-radius:16px;padding:16px;display:grid;gap:8px}
 
+/* Serie, Aufgaben, Truhe */
+svg.shield{width:26px;height:26px;fill:var(--won)}svg.shield.empty{fill:none;stroke:var(--soft);stroke-width:2}
+.shields{display:flex;gap:4px;flex:none}
+.week{list-style:none;margin:4px 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.week i{display:grid;place-items:center;width:34px;height:34px;margin:0 auto 2px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line)}
+.week .on i{background:var(--field);box-shadow:none}.week .shield i{box-shadow:inset 0 0 0 2px var(--won)}.week .open i{box-shadow:none;border:2px dashed var(--soft)}
+.week svg,.quests i svg{width:22px;height:22px}.week .on svg,.quests i svg{fill:none;stroke:var(--on-field);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.quests li{padding:0;gap:4px}.quests li>button:first-child{flex:1;display:flex;align-items:center;gap:12px;text-align:left;background:none;padding:12px 14px;font-weight:500;opacity:1}
+.quests i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:9px;box-shadow:inset 0 0 0 2px var(--soft)}
+.quests .done i{background:var(--won);box-shadow:none}.quests .done i svg{stroke:#fff}.quests .done span{color:var(--soft);text-decoration:line-through}
+.quests .show{background:none;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.quests .prize{padding:12px 14px;gap:12px}.quests .prize>div{flex:1}
+.chest{width:56px;flex:none}.chest .lid,.chest .box{fill:#a4582f}.chest .lid{fill:#8a4624}.chest .band{fill:#f2c335}.chest .gold{fill:#ffe14d}.chest circle{fill:#5b2a1c}
+.ready .chest{animation:wobble 1.6s infinite}
+@keyframes wobble{0%,70%,100%{transform:none}76%{transform:rotate(-7deg)}84%{transform:rotate(7deg)}92%{transform:rotate(-4deg)}}
+.cheer{display:grid;gap:14px;text-align:center}.cheer .chest{width:150px;margin:0 auto}#sheet .cheer .coach{margin:0}
+
 /* Diagramme */
 .chart{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;height:150px;align-items:end;border-bottom:1px solid var(--line)}
 .chart button{all:unset;cursor:pointer;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}

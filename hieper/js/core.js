@@ -11,7 +11,7 @@ export function newState() {
     v: 1,
     settings: {
       name: '', cigsPerDay: 20, packPrice: 8.5, packSize: 20, quitAt: null,
-      gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', onboarded: false,
+      gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', cheered: '', onboarded: false,
     },
     events: [],
     rewards: [
@@ -70,15 +70,17 @@ export function normalize(raw) {
   s.quitAt = Number.isFinite(s.quitAt) ? s.quitAt : null;
   if (s.quitAt === null) s.onboarded = false;
   s.name = String(s.name ?? '').slice(0, 40);
+  s.cheered = String(s.cheered ?? '').slice(0, 40);
   const num = (x) => (Number.isFinite(x) ? x : 0);
   const events = raw.events
-    .filter((e) => e && Number.isFinite(e.t) && ['craving', 'smoke', 'weight', 'redeem'].includes(e.type))
+    .filter((e) => e && Number.isFinite(e.t) && ['craving', 'smoke', 'weight', 'redeem', 'checkin', 'quest', 'chest'].includes(e.type))
     .filter((e) => e.type !== 'weight' || Number.isFinite(e.kg))
     .map((e) => ({
       ...e,
       id: String(e.id ?? newId()),
       ...(e.type === 'craving' && { points: num(e.points), before: num(e.before), after: num(e.after), squats: num(e.squats) }),
       ...(e.type === 'redeem' && { cost: num(e.cost), title: String(e.title ?? '') }),
+      ...(e.type === 'chest' && { points: Math.min(40, Math.max(0, num(e.points))) }),
     }))
     .sort((a, b) => a.t - b.t);
   const rewards = raw.rewards
@@ -125,7 +127,8 @@ export function paidWeighIns(state) {
 }
 
 export function points(state, now) {
-  const earned = of(state, 'craving').reduce((s, e) => s + (e.points || 0), 0)
+  const chests = new Map(of(state, 'chest').map((e) => [dayKey(e.t), e.points || 0])); // eine Truhe pro Tag
+  const earned = of(state, 'craving').reduce((s, e) => s + (e.points || 0), 0) + [...chests.values()].reduce((s, x) => s + x, 0)
     + cleanDays(state, now) * POINTS.day + paidWeighIns(state) * POINTS.weighIn;
   const spent = of(state, 'redeem').reduce((s, e) => s + e.cost, 0);
   return { earned, balance: Math.max(0, earned - spent) };

@@ -22,6 +22,10 @@ const front = { hip: [120, 122.2], lean: 0, nf: [108, 194], ff: [132, 194], nh: 
 const sit = { hip: [88, 156], lean: 0, nf: [124, 191], ff: [121, 191], nh: [104, 150], fh: [102, 150] };
 
 export const MOVES = {
+  // Keine Übung: Die Trainerin feiert Meilensteine mit
+  cheer: { view: 'front', key: 1, confetti: true, frames: [
+    { hip: [120, 129], lean: 0, nf: [106, 194], ff: [134, 194], nh: [84, 92], fh: [156, 92], ms: 380, hold: 60, cap: '' },
+    { hip: [120, 114], lean: 0, nf: [104, 183], ff: [136, 183], nh: [88, 36], fh: [152, 36], ms: 340, hold: 90, cap: '' }] },
   squat: { view: 'side', key: 1, frames: [
     { ...stand, nh: [160, 82], fh: [158, 80], ms: 1100, hold: 350, cap: 'Hoch, Po anspannen' },
     { hip: [84, 160], lean: 38, nf: [112, 194], ff: [107, 194], nh: [162, 108], fh: [160, 106], ms: 1500, hold: 450, cap: 'Po nach hinten, langsam runter' }] },
@@ -313,6 +317,10 @@ export function scene(id, t) {
   /* Hinweise */
   if (m.squeeze && p.at === 0) for (const s of [-1, 1]) { const x = 120 + s * 46; line(MOVE, 5, [x + s * 15, 98], [x, 98]); line(MOVE, 5, [x + s * 7, 91], [x, 98], [x + s * 7, 105]); }
   if (m.notes) for (const [x, y, o] of [[38, 70, 0], [202, 56, 0.5]]) { const dy = Math.sin((p.phase + o) * Math.PI * 2) * 8; dot(MOVE, [x, y + dy], 5); line(MOVE, 3, [x + 4, y + dy], [x + 4, y - 18 + dy], [x + 11, y - 14 + dy]); }
+  if (m.confetti) for (let i = 0; i < 26; i++) {
+    const x = 8 + ((i * 53) % 224) + Math.sin(t / 400 + i) * 5, y = 20 + ((i * 71 + t * (0.035 + (i % 4) * 0.008)) % 200), a = t / 260 + i;
+    line(['#ff6b57', '#e6c619', '#1aa79c', '#ab9abd'][i % 4], 4, [x, y], [x + Math.cos(a) * 5, y + Math.sin(a) * 5]);
+  }
   if (m.air) { // Luftwölkchen: beim Einatmen herein, beim Ausatmen hinaus
     const inhale = p.at >= 1 || p.at === 0, q = inhale ? 1 - (p.at === 0 ? 1 : p.at - 1) : p.at;
     for (const [x, y, r] of [[-26, 8, 3.5], [-40, 0, 5], [-56, 7, 7]]) if (q > 0.03) dot(PROP2, [head[0] + x * (0.45 + q * 0.75), head[1] + 6 + y * q], Math.max(0.5, r * q));

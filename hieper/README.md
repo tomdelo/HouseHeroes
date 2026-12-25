@@ -20,6 +20,7 @@ Offline-Betrieb. Danach im Browser "Zum Startbildschirm" wählen.
 - Besiegter Hieper: 10 Punkte plus 5 je Sportrunde (höchstens 3 Runden)
 - Rauchfreier Kalendertag: 25 Punkte
 - Wiegen: 15 Punkte, einmal pro Woche, unabhängig vom Ergebnis
+- Truhe: 10 bis 40 Punkte am Tag, wenn alle drei Tagesaufgaben erledigt sind
 - Eine Zigarette setzt die rauchfreie Zeit zurück, kostet aber nie Punkte
 - Vor dem Rauchstopp läuft ein Countdown, besiegte Hieper zählen schon
 
@@ -54,6 +55,13 @@ Auch die Schwelle des Bewegungszählers (`RepCounter`) braucht einen Praxistest.
 Unter [`../android`](../android/README.md) liegt die Android-App mit Uhren-App.
 Sie zeigt genau diese Oberfläche und ergänzt Bluetooth, Zuckerwert und Uhr über
 `js/native.js`.
+
+## Dranbleib-Serie und Tagesaufgaben
+
+`js/streak.js`. Ein Tag zählt, sobald etwas eingetragen wird, auch eine Zigarette:
+Belohnt wird das Dabeisein. Ein Schutzschild fängt einen vergessenen Tag ab. Jede
+Serie startet mit einem, alle 5 Tage kommt einer dazu, höchstens 2 auf Vorrat.
+Tagesaufgaben müssen immer ohne Sport, Essen und Hieper machbar sein.
 
 ## Übungen vorführen
 

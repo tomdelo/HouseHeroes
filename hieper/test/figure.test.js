@@ -9,7 +9,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const times = (id, n = 80) => Array.from({ length: n }, (_, i) => (i / n) * cycle(id));
 
 test('Jede Übung hat eine Vorführung und umgekehrt', () => {
-  assert.deepEqual(Object.keys(MOVES).sort(), CHALLENGES.map((c) => c.id).sort());
+  assert.deepEqual(Object.keys(MOVES).filter((id) => id !== 'cheer').sort(), CHALLENGES.map((c) => c.id).sort());
 });
 
 test('Arme und Beine behalten ihre Länge, Hände und Füße erreichen ihr Ziel', () => {

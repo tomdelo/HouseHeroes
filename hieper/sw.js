@@ -1,7 +1,7 @@
 // Offline-Betrieb: erst Netz, bei fehlender Verbindung der Zwischenspeicher.
-const CACHE = 'hieper-4';
+const CACHE = 'hieper-5';
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'fonts/rubik.woff2', 'icons/icon-192.png', 'icons/icon-180.png',
-  'js/app.js', 'js/core.js', 'js/challenges.js', 'js/devices.js', 'js/monster.js', 'js/native.js', 'js/figure.js'];
+  'js/app.js', 'js/core.js', 'js/challenges.js', 'js/devices.js', 'js/monster.js', 'js/native.js', 'js/figure.js', 'js/streak.js'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()
   .then((ks) => Promise.all(ks.filter((k) => k.startsWith('hieper-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
