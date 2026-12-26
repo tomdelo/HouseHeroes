@@ -1,6 +1,6 @@
 // Macht einen Hieper lebendig: Federung, Blick, Eigenleben und Reaktionen auf Finger.
 import { KEYS, setMood, shape } from './monster.js';
-import { painter } from './smoke.js';
+import { ROOM, STILL, painter } from './smoke.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -52,15 +52,18 @@ function takeBrush(frame) {
   if (brush === null) {
     const canvas = document.createElement('canvas');
     canvas.addEventListener('webglcontextlost', () => { lost = canvas.parentNode; canvas.remove(); if (brush?.canvas === canvas) brush = null; });
-    const paint = painter(canvas);
+    // Die Malfläche ragt weit über das Standbild hinaus, beide liegen deckungsgleich
+    const pc = (x) => `${(x / STILL[2]) * 100}%`;
+    Object.assign(canvas.style, { left: pc(ROOM[0] - STILL[0]), top: pc(ROOM[1] - STILL[1]), width: pc(ROOM[2]), height: pc(ROOM[3]) });
+    const paint = painter(canvas, ROOM);
     brush = paint ? { canvas, paint } : false; // false: geht auf diesem Gerät nicht, das Standbild bleibt
   }
   if (brush) { frame.prepend(brush.canvas); fitBrush(); }
   return brush;
 }
 function fitBrush() {
-  const { canvas } = brush, px = clamp(Math.round(canvas.parentNode.clientWidth * Math.min(devicePixelRatio, res)), 120, 900);
-  if (canvas.width !== px) canvas.width = canvas.height = px;
+  const { canvas } = brush, px = clamp(Math.round(canvas.parentNode.clientWidth * Math.min(devicePixelRatio, res)), 120, 900) / STILL[2], w = Math.round(px * ROOM[2]);
+  if (canvas.width !== w) { canvas.width = w; canvas.height = Math.round(px * ROOM[3]); }
 }
 
 /**
@@ -177,7 +180,9 @@ export function live(el, { touch = true, idle = true, entrance = '', say = () =>
   }
 
   /* ---------- Finger ---------- */
-  let held = null, taps = [];
+  let held = null, taps = [], pull = 1;
+  // Auf schmalen Geräten lässt er sich weniger weit ziehen, damit er nicht am Bildschirmrand verschwindet
+  const roomy = () => clamp((innerWidth / 2 / ((smoke.clientWidth * size()) / 280) - 142) / 92, 0.3, 1);
   const spot = (e) => {
     const m = svg.getScreenCTM();
     if (!m) return [100, 120];
@@ -199,6 +204,7 @@ export function live(el, { touch = true, idle = true, entrance = '', say = () =>
       if (held) return;
       const [x, y] = spot(e);
       held = { id: e.pointerId, x, y, px: x, dir: 0, turns: 0, far: 0, love: false, heart: 0 };
+      pull = roomy();
       try { stage.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
       watch(e); aim({ q: 0.07, touch: 1 });
     });
@@ -214,7 +220,7 @@ export function live(el, { touch = true, idle = true, entrance = '', say = () =>
         settle(1500); busy = performance.now() + 1500;
         aim({ x: clamp(dx * 0.12, -10, 10), r: clamp(dx * 0.12, -9, 9), q: 0.05, y: 0 });
         if (performance.now() > h.heart) { h.heart = performance.now() + 170; fx('heart', x, y - 10, { dx: 30 * (Math.random() - 0.5), dy: -56, ms: 1300 }); buzz(8); }
-      } else if (h.far > 12) aim({ x: clamp(dx * 0.4, -34, 34), y: clamp(dy * 0.35, -46, 14), r: clamp(dx * 0.16, -16, 16), q: clamp(dy * 0.0024 - Math.abs(dx) * 0.0004, -0.24, 0.2), al: clamp(-dy * 0.3, -30, 30), ar: clamp(dy * 0.3, -30, 30) });
+      } else if (h.far > 12) aim({ x: clamp(dx * 0.4, -34, 34) * pull, y: clamp(dy * 0.35, -36, 14), r: clamp(dx * 0.16, -16, 16) * pull, q: clamp(dy * 0.0024 - Math.abs(dx) * 0.0004, -0.24, 0.2), al: clamp(-dy * 0.3, -30, 30), ar: clamp(dy * 0.3, -30, 30) });
     });
     const release = (e) => {
       const h = held;

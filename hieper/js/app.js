@@ -1,6 +1,6 @@
 import * as C from './core.js';
 import { CHALLENGES, PLACES, pick, target } from './challenges.js';
-import { play } from './figure.js';
+import { MOVES, play } from './figure.js';
 import { trainer } from './person.js';
 import * as S from './streak.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
@@ -355,7 +355,7 @@ function nextChallenge() {
 }
 const chips = (act, map, on) => `<div class="chips">${map.map(([k, n]) => `<button data-act="${act}" data-v="${esc(k)}" aria-pressed="${k === on}">${esc(n)}</button>`).join('')}</div>`;
 // Die Figur macht die Übung vor, darunter steht die Ansage zur Bewegung.
-const coach = (c, mini = '') => `<div class="stage coach" id="ring"><canvas data-move="${c.id}" role="img" aria-label="Vorführung: ${c.name}. ${c.how}"></canvas>${mini && `<div class="mini">${mini}</div>`}</div><p class="cue" aria-hidden="true"></p>`;
+const coach = (c, mini = '') => `<div class="stage coach${MOVES[c.id].wall ? ' wall' : ''}" id="ring"><canvas data-move="${c.id}" role="img" aria-label="Vorführung: ${c.name}. ${c.how}"></canvas>${mini && `<div class="mini">${mini}</div>`}</div><p class="cue" aria-hidden="true"></p>`;
 function startCoach(root) {
   const canvas = root.querySelector('[data-move]');
   if (canvas) play(canvas, canvas.dataset.move, (text) => { root.querySelector('.cue').textContent = text; });

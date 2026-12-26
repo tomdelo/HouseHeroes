@@ -1,5 +1,5 @@
 // Offline-Betrieb: erst Netz, bei fehlender Verbindung der Zwischenspeicher.
-const CACHE = 'hieper-12';
+const CACHE = 'hieper-13';
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'fonts/rubik.woff2', 'icons/icon-192.png', 'icons/icon-180.png',
   'js/app.js', 'js/core.js', 'js/challenges.js', 'js/devices.js', 'js/monster.js', 'js/mascot.js', 'js/smoke.js', 'js/press.js', 'js/native.js', 'js/figure.js', 'js/person.js', 'js/streak.js',
   ...['angry', 'happy', 'laugh', 'love', 'wow', 'ouch', 'dizzy', 'yawn', 'sleep', 'puff'].map((n) => `img/${n}.webp`)];

@@ -1,8 +1,11 @@
 // Zeichnet den Hieper aus Rauch. Körper und Gesicht entstehen in einer einzigen Rechnung:
 // Augen und Mund sind Mulden im Rauch, durch die die Glut leuchtet. Nase, Lider, Brauen und Wangen sind Rauch.
-// Zeichenfläche: 280 x 280 Einheiten ab (-20, -30), Mitte x = 120, Boden y = 216.
+// Standbild: 280 x 280 Einheiten ab (-20, -30), Mitte x = 120, Boden y = 216.
+export const STILL = [-20, -30, 280, 280];
+/** Lebendig braucht er rundherum Platz, sonst wird er beim Ziehen und Schleudern gerade abgeschnitten. */
+export const ROOM = [-130, -180, 500, 450];
 const FS = `precision highp float;
-uniform vec2 S,F,V,G;uniform float T,P,B;uniform float N;uniform vec4 Q,H1,E1,E2,M1,X1;uniform vec3 R,K;
+uniform vec2 S,F,V,G;uniform vec4 O;uniform float T,P,B;uniform float N;uniform vec4 Q,H1,E1,E2,M1,X1;uniform vec3 R,K;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
@@ -34,8 +37,9 @@ float relief(vec2 p){vec2 q=p-vec2(120.,122.);vec2 m=vec2(abs(q.x)-29.,q.y);
  r+=bump(m,vec2(0.,0.),vec2(19.,17.))*(1.-E1.x)*.75;
  r+=bump(q,vec2(0.,58.+M1.y*12.),vec2(24.,7.))*.5;
  return r;}
-void main(){vec2 p=vec2(gl_FragCoord.x/S.x*280.-20.,(1.-gl_FragCoord.y/S.y)*280.-30.);
+void main(){vec2 p=vec2(gl_FragCoord.x/S.x,1.-gl_FragCoord.y/S.y)*O.zw+O.xy;
  p-=vec2(120.,216.)+Q.xy;p=vec2(p.x*cos(Q.w)+p.y*sin(Q.w),-p.x*sin(Q.w)+p.y*cos(Q.w));p/=vec2(1.+Q.z,1.-Q.z);p+=vec2(120.,216.);
+ if(p.x<-50.||p.x>290.||p.y<-65.||p.y>270.){gl_FragColor=vec4(0.);return;} // hier ist nie Rauch
  float d=dens(p);
  // Das Gesicht schwimmt im selben Rauch: gleiche Strömung, gleicher Finger
  vec2 w=vec2(f3(p*.022+vec2(0.,T*.3)),f3(p*.022+vec2(7.3,T*.26)))-.5;
@@ -114,7 +118,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x/S.x*280.-20.,(1.-gl_FragCoord.y/S.y)*280.
 const lim = (x, m) => Math.max(-m, Math.min(m, x));
 
 /** Macht aus einer Leinwand einen Rauchzeichner. Liefert null, wenn das Gerät kein WebGL kann. */
-export function painter(canvas) {
+export function painter(canvas, box = STILL) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
   const p = gl.createProgram();
@@ -131,7 +135,7 @@ export function painter(canvas) {
   return (pose, m, look, time) => {
     const s = { x: 0, y: 0, q: 0, r: 0, lx: 0, ly: 0, vx: 0, fx: -99, fy: -99, touch: 0, blink: 1, left: 0, right: 0, talk: 0, gone: 0, band: 0, ...pose };
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform2f(u('S'), canvas.width, canvas.height); gl.uniform1f(u('T'), time); gl.uniform4f(u('Q'), s.x, s.y, s.q, s.r); gl.uniform2f(u('V'), lim(s.vx * 0.2, 60), 0);
+    gl.uniform2f(u('S'), canvas.width, canvas.height); gl.uniform4f(u('O'), ...box); gl.uniform1f(u('T'), time); gl.uniform4f(u('Q'), s.x, s.y, s.q, s.r); gl.uniform2f(u('V'), lim(s.vx * 0.2, 60), 0);
     gl.uniform2f(u('F'), s.fx, s.fy); gl.uniform1f(u('P'), s.touch); gl.uniform2f(u('G'), s.lx, s.ly); gl.uniform1f(u('B'), s.blink);
     gl.uniform3f(u('R'), ...look.rim); gl.uniform3f(u('K'), ...look.band); gl.uniform1f(u('N'), s.band);
     gl.uniform4f(u('H1'), m.lx, m.ly + s.left, m.rx, m.ry + s.right); gl.uniform4f(u('E1'), Math.max(0, m.open), m.lid, m.slant, m.crease); gl.uniform4f(u('E2'), m.brow, m.tilt, m.low, m.iris);
