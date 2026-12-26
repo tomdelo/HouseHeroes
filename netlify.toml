@@ -1,0 +1,16 @@
+# Die Web-App ist der Ordner hieper/ ohne Build, die Funktion verbindet die Mitspieler.
+[build]
+  publish = "hieper"
+  command = "echo Kein Build nötig"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    X-Frame-Options = "DENY"

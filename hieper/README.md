@@ -27,6 +27,20 @@ Offline-Betrieb. Danach im Browser "Zum Startbildschirm" wählen.
 Abnehmen wird absichtlich nicht belohnt. Die Waage dient dem Spiel: Aus dem
 Gewicht und den Kniebeugen berechnet die App die bewegten Kilos.
 
+## Zusammen spielen
+
+Bis zu vier Leute kämpfen jede Woche gegen denselben Boss. Jede geschaffte Runde,
+gegen einen Hieper oder im Training, macht 10 Schaden, höchstens sechs Treffer am
+Tag zählen. Am Montag kommt der nächste. Wird er nicht besiegt, passiert nichts.
+Wer selbst nicht raucht, startet mit der Einladung als Mitspieler.
+
+Übertragen werden nur Name, Kennung und Uhrzeit der Treffer und die gemeinsame
+Belohnung. Die Regeln stehen in `../netlify/lib/team.mjs`, die Schnittstelle in
+`../netlify/functions/team.mjs`, gespeichert wird in Netlify Blobs in Frankfurt.
+Ohne Team spricht die App nicht mit dem Server.
+
+Die Web-App liegt auf https://hieper-app.netlify.app (Aufbau in `../netlify.toml`).
+
 ## Diabetes-Modus
 
 Im Profil einschaltbar. Vor jeder Sportrunde fragt die App nach dem Zuckerwert.

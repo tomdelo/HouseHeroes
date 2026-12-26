@@ -4,7 +4,7 @@
 // ehrlich einträgt, war dabei. Alles wird aus den Ereignissen berechnet.
 import { DAY, dayKey } from './core.js';
 
-const ACTIVE = ['checkin', 'quest', 'craving', 'smoke', 'weight'];
+const ACTIVE = ['checkin', 'quest', 'craving', 'train', 'smoke', 'weight'];
 export const MAX_SHIELDS = 2;
 export const SHIELD_EVERY = 5; // so viele Tage dabei ergeben einen neuen Schild
 export const SERIES_CHEERS = [3, 7, 14, 30, 50, 100, 200, 365];

@@ -2,7 +2,7 @@
 // berechnet, damit Punkte und Zähler nie auseinanderlaufen können.
 
 export const DAY = 86400000;
-export const POINTS = { craving: 10, round: 5, day: 25, weighIn: 15 };
+export const POINTS = { craving: 10, round: 5, boss: 50, day: 25, weighIn: 15 };
 
 export const TRIGGERS = ['Kaffee', 'Stress', 'Langeweile', 'Nach dem Essen', 'Alkohol', 'Gesellschaft', 'Einfach so'];
 
@@ -11,9 +11,10 @@ export function newState() {
     v: 1,
     settings: {
       name: '', cigsPerDay: 20, packPrice: 8.5, packSize: 20, quitAt: null,
-      gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', look: 'koralle', cheered: '', onboarded: false,
+      gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', look: 'koralle', cheered: '', role: 'quit', onboarded: false,
     },
     events: [],
+    team: null, // { token, code, joined, data } oder null, siehe team.js
     rewards: [
       { id: 'r1', title: 'Kaffee und Kuchen gehen', cost: 150 },
       { id: 'r2', title: 'Massage, 20 Minuten', cost: 300 },
@@ -71,18 +72,21 @@ export function normalize(raw) {
   for (const k of ['sugarLow', 'sugarHigh']) s[k] = Number(s[k]);
   if (!validLimits(s.sugarLow, s.sugarHigh)) Object.assign(s, { sugarLow: 100, sugarHigh: 250 });
   s.quitAt = Number.isFinite(s.quitAt) ? s.quitAt : null;
-  if (s.quitAt === null) s.onboarded = false;
+  if (s.role !== 'support') s.role = 'quit'; // support: spielt nur mit und hört nicht selbst auf
+  if (s.quitAt === null && s.role === 'quit') s.onboarded = false;
   s.name = String(s.name ?? '').slice(0, 40);
   if (!Object.hasOwn(LOOKS, s.look)) s.look = 'koralle';
   s.cheered = String(s.cheered ?? '').slice(0, 40);
   const num = (x) => (Number.isFinite(x) ? x : 0);
   const events = raw.events
-    .filter((e) => e && Number.isFinite(e.t) && ['craving', 'smoke', 'weight', 'redeem', 'checkin', 'quest', 'chest'].includes(e.type))
+    .filter((e) => e && Number.isFinite(e.t) && ['craving', 'smoke', 'weight', 'redeem', 'checkin', 'quest', 'chest', 'train', 'boss'].includes(e.type))
     .filter((e) => e.type !== 'weight' || Number.isFinite(e.kg))
     .map((e) => ({
       ...e,
       id: String(e.id ?? newId()),
       ...(e.type === 'craving' && { points: num(e.points), before: num(e.before), after: num(e.after), squats: num(e.squats) }),
+      ...(e.type === 'train' && { points: Math.min(POINTS.round, Math.max(0, num(e.points))), rounds: num(e.rounds), squats: num(e.squats) }),
+      ...(e.type === 'boss' && { points: Math.min(POINTS.boss, Math.max(0, num(e.points))), week: String(e.week) }),
       ...(e.type === 'redeem' && { cost: num(e.cost), title: String(e.title ?? '') }),
       ...(e.type === 'chest' && { points: Math.min(40, Math.max(0, num(e.points))) }),
     }))
@@ -90,7 +94,8 @@ export function normalize(raw) {
   const rewards = raw.rewards
     .filter((r) => r && r.title && r.cost > 0)
     .map((r) => ({ id: String(r.id), title: String(r.title).slice(0, 60), cost: Math.round(Number(r.cost)) }));
-  return { v: 1, settings: s, events, rewards };
+  const t = raw.team, team = t && typeof t.token === 'string' && typeof t.code === 'string' ? { token: t.token, code: t.code, joined: num(t.joined), data: t.data && Array.isArray(t.data.members) ? t.data : null } : null;
+  return { v: 1, settings: s, events, rewards, team };
 }
 
 let counter = 0;
@@ -117,6 +122,7 @@ export function smokeFreeSince(state) {
 
 // Volle Kalendertage seit dem Rauchstopp, an denen nicht geraucht wurde.
 export function cleanDays(state, now) {
+  if (state.settings.role === 'support') return 0;
   const smoked = new Set(of(state, 'smoke').map((e) => dayKey(e.t)));
   let n = 0;
   for (let t = state.settings.quitAt; nextDay(t) <= now; t = nextDay(t)) if (!smoked.has(dayKey(t))) n++;
@@ -132,8 +138,9 @@ export function paidWeighIns(state) {
 
 export function points(state, now) {
   const chests = new Map(of(state, 'chest').map((e) => [dayKey(e.t), e.points || 0])); // eine Truhe pro Tag
-  const earned = of(state, 'craving').reduce((s, e) => s + (e.points || 0), 0) + [...chests.values()].reduce((s, x) => s + x, 0)
-    + cleanDays(state, now) * POINTS.day + paidWeighIns(state) * POINTS.weighIn;
+  const bosses = new Map(of(state, 'boss').map((e) => [e.week, e.points || 0])); // ein Sieg pro Woche
+  const earned = [...of(state, 'craving'), ...of(state, 'train')].reduce((s, e) => s + (e.points || 0), 0) + [...chests.values()].reduce((s, x) => s + x, 0)
+    + [...bosses.values()].reduce((s, x) => s + x, 0) + cleanDays(state, now) * POINTS.day + paidWeighIns(state) * POINTS.weighIn;
   const spent = of(state, 'redeem').reduce((s, e) => s + e.cost, 0);
   return { earned, balance: Math.max(0, earned - spent) };
 }
@@ -162,7 +169,7 @@ export function liftedKg(state) {
   const weights = of(state, 'weight');
   if (!weights.length) return null;
   let i = 0, sum = 0;
-  for (const e of of(state, 'craving')) {
+  for (const e of state.events.filter((x) => x.type === 'craving' || x.type === 'train')) {
     while (i + 1 < weights.length && weights[i + 1].t <= e.t) i++;
     sum += (e.squats || 0) * weights[i].kg * 0.7;
   }

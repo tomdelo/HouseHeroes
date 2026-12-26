@@ -129,6 +129,10 @@ class MainActivity : ComponentActivity() {
                 paintBars(color, a.getBoolean("light"))
                 reply(Result.success(true))
             }
+            "share" -> {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.getString("text")), null))
+                reply(Result.success(true))
+            }
             "watchResults" -> reply(Result.success(Store.results(this)))
             "watchAck" -> { Store.ackResults(this, strings(a.getJSONArray("ids")).toSet()); reply(Result.success(true)) }
             "export" -> { export = a.getString("text") to reply; saveFile.launch(a.getString("name")) }
