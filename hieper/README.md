@@ -39,7 +39,9 @@ Belohnung. Die Regeln stehen in `../netlify/lib/team.mjs`, die Schnittstelle in
 `../netlify/functions/team.mjs`, gespeichert wird in Netlify Blobs in Frankfurt.
 Ohne Team spricht die App nicht mit dem Server.
 
-Die Web-App liegt auf https://hieper-app.netlify.app (Aufbau in `../netlify.toml`).
+Die Web-App liegt auf Netlify (Aufbau in `../netlify.toml`) und spricht mit der eigenen
+Adresse. Die Android-App bekommt die Adresse beim Bauen aus `android/local.properties`:
+`hieper.site=https://...`. Diese Datei gehört nicht ins Repository.
 
 ## Diabetes-Modus
 

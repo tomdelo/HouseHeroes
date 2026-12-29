@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,15 +11,20 @@ val webAssets = tasks.register<Sync>("webAssets") {
     into(layout.buildDirectory.dir("web/www"))
 }
 
+// Adresse der Web-App fürs Zusammenspielen. Steht nur in local.properties, nicht im Repository.
+val site = Properties().apply { rootDir.resolve("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }.getProperty("hieper.site", "")
+
 android {
+    buildFeatures { buildConfig = true }
     namespace = "de.hieper.app"
     compileSdk = 36
     defaultConfig {
         applicationId = "de.hieper.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 13
-        versionName = "2.1"
+        versionCode = 14
+        buildConfigField("String", "SITE", "\"$site\"")
+        versionName = "2.2"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("web"))
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

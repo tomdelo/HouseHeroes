@@ -4,7 +4,8 @@
 // Ein Treffer ist eine geschaffte Runde, egal ob gegen einen Hieper oder im Training.
 import { DAY, dayKey } from './core.js';
 
-export const SITE = 'https://hieper-app.netlify.app';
+// Die Webseite nimmt ihre eigene Adresse, die Android-App bekommt sie beim Bauen mit (hieper.site in local.properties).
+export const SITE = globalThis.HieperNative?.site?.() || globalThis.location?.origin || 'http://localhost:8080';
 export const DAMAGE = 10, DAILY = 6, WIN_POINTS = 50; // DAMAGE und DAILY wie in netlify/lib/team.mjs
 
 const BOSSES = ['Qualmbert', 'Baron Asche', 'Die Dunstwalze', 'Rußputin', 'Käpt\'n Kippe', 'Lady Nebula', 'Graf Glimm', 'Stinkus Maximus'];

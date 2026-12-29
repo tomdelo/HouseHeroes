@@ -146,6 +146,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class Bridge {
+        @JavascriptInterface fun site(): String = BuildConfig.SITE
+
         @JavascriptInterface fun call(id: Int, method: String, args: String) = runOnUiThread {
             if (isDestroyed) return@runOnUiThread
             val reply: Reply = { r ->
