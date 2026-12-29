@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { H, MOVES, W, cycle, scene } from '../js/figure.js';
 
-export const WATCH = ['squat', 'jack', 'box', 'dance', 'calf', 'walk', 'breath', 'water']; // wie Training.all in Training.kt
+export const WATCH = ['squat', 'jack', 'box', 'dance', 'calf', 'walk', 'sumo', 'highknee', 'sidestep', 'starstep', 'hook', 'kick', 'arms', 'reach', 'stork', 'breath', 'sigh', 'water']; // wie Training.all in Training.kt
 export const TARGET = new URL('../../android/wear/src/main/assets/moves/', import.meta.url);
 const SCALE = 0.9, COLUMNS = 6, root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -19,7 +19,7 @@ function plan(id) {
 /** Beipackzettel zur Bilderfolge: Millisekunden je Bild, Spalten, Kennung der Zeichnung, dann je Bild die Ansage. */
 export function encode(id) {
   const { step, times } = plan(id), mark = createHash('sha256');
-  for (const f of ['figure', 'person']) mark.update(readFileSync(`${root}js/${f}.js`, 'utf8'));
+  for (const f of ['moves', 'figure', 'person']) mark.update(readFileSync(`${root}js/${f}.js`, 'utf8'));
   return `${step} ${COLUMNS} ${mark.digest('hex').slice(0, 12)}\n${times.map((t) => scene(id, t).cap).join('\n')}\n`;
 }
 
@@ -46,7 +46,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
           x.save(); x.beginPath(); x.rect((i % cols) * w, Math.floor(i / cols) * h, w, h); x.clip();
           x.translate((i % cols) * w, Math.floor(i / cols) * h); x.scale(w / F.W, h / F.H);
           F.paint(x, s.shapes.slice(0, s.before));
-          who.draw(id, t, 2, F.Z); x.drawImage(who.canvas, -EDGE, -EDGE, who.canvas.width / 2, who.canvas.height / 2);
+          who.draw(id, t, 2, F.zoomOf(id)); x.drawImage(who.canvas, -EDGE, -EDGE, who.canvas.width / 2, who.canvas.height / 2);
           F.paint(x, [...s.glass, ...s.shapes.slice(s.after)]);
           x.restore();
         });

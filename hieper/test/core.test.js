@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../js/core.js';
-import { CHALLENGES, PLACES, pick, pool, target } from '../js/challenges.js';
+import { AREAS, CHALLENGES, PLACES, pick, pool, target } from '../js/challenges.js';
 
 const at = (d, h = 12) => new Date(2026, 2, d, h).getTime(); // März, enthält die Zeitumstellung
 const make = (events = [], quit = at(1, 8)) => { const s = C.newState(); s.settings.quitAt = quit; s.events = events; return s; };
@@ -70,13 +70,19 @@ test('Für jeden Ort gibt es Übungen, auch im Schonmodus', () => {
   }
 });
 
+test('Jeder Bereich der Übungsliste ist gefüllt, jede Übung hat einen', () => {
+  for (const a of Object.keys(AREAS)) assert.ok(CHALLENGES.filter((c) => c.area === a).length >= 5, a);
+  assert.ok(CHALLENGES.every((c) => AREAS[c.area] && c.how.length <= 110));
+  assert.equal(new Set(CHALLENGES.map((c) => c.name)).size, CHALLENGES.length);
+});
+
 test('Stärkerer Hieper bedeutet mehr Umfang', () => {
   for (const c of CHALLENGES) assert.ok(target(c, 5, 1) > target(c, 1, 1), c.id);
 });
 
 test('Diabetes: im ruhigen Modus nie eine anstrengende Übung', () => {
   for (const place of Object.keys(PLACES)) for (let i = 0; i < 1; i += 0.1) {
-    assert.ok(['breath', 'water'].includes(pick({ place, gentle: false, calm: true, random: () => i }).id));
+    assert.ok(['breath', 'water', 'square', 'sigh'].includes(pick({ place, gentle: false, calm: true, random: () => i }).id));
     assert.notEqual(pick({ place, gentle: true, random: () => i }).id, 'water');
   }
 });

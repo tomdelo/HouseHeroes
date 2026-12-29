@@ -18,7 +18,17 @@ object Training {
         Exercise("dance", "Tanzen", 90, true, "Lieblingslied an", gentle = true),
         Exercise("calf", "Wadenheben", 25, false, "Oben kurz halten", gentle = true),
         Exercise("walk", "Zügig gehen", 180, true, "Weg vom Kiosk", gentle = true),
+        Exercise("sumo", "Sumo-Kniebeugen", 12, false, "Knie nach außen", squats = true),
+        Exercise("highknee", "Knie hoch", 30, false, "Knie auf Hüfthöhe"),
+        Exercise("sidestep", "Seitschritte", 60, true, "Weiter Schritt, Arme auf", gentle = true),
+        Exercise("starstep", "Hampelmann ohne Springen", 20, false, "Schritt zur Seite, Arme hoch", gentle = true),
+        Exercise("hook", "Aufwärtshaken", 45, true, "Von unten nach oben", gentle = true),
+        Exercise("kick", "Hieper wegkicken", 16, false, "Knie hoch und strecken"),
+        Exercise("arms", "Armkreisen", 40, true, "Arme lang, kleine Kreise", gentle = true),
+        Exercise("reach", "Hände zur Decke", 20, false, "Kräftig nach oben schieben", gentle = true),
+        Exercise("stork", "Storch", 40, true, "Auf einem Bein stehen", gentle = true),
         Exercise("breath", "Lang ausatmen", 90, true, "4 Sekunden ein, 6 aus", gentle = true, calm = true),
+        Exercise("sigh", "Tief seufzen", 60, true, "Tief ein, lang ausseufzen", gentle = true, calm = true),
         Exercise("water", "Wasser trinken", 60, true, "Hinsetzen, kleine Schlucke", gentle = true, calm = true),
     )
 

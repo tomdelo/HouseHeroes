@@ -1,5 +1,5 @@
 import * as C from './core.js';
-import { CHALLENGES, PLACES, pick, target } from './challenges.js';
+import { AREAS, CHALLENGES, PLACES, pick, target } from './challenges.js';
 import { MOVES, play } from './figure.js';
 import { trainer } from './person.js';
 import * as S from './streak.js';
@@ -27,7 +27,7 @@ let joining = null; // Code aus einer Einladung, '' = Mitspielen ohne Code, null
 let fight = null;
 let pulse = null, dropHeart = null, dropScale = null;
 let chartDay = null;
-const seg = { belohnung: 'wishes', verlauf: 'days' };
+const seg = { belohnung: 'wishes', verlauf: 'days', moves: 'legs' };
 let sugar = null; // letzter Wert vom Sensor, nur in der Android-App
 
 function load() {
@@ -276,7 +276,7 @@ const PANELS = {
   looks: () => `<h2>Deine Farben</h2><div class="looks">${Object.entries(C.LOOKS).map(([k, n]) => `<button data-look="${k}" data-act="look" data-v="${k}" aria-pressed="${k === state.settings.look}">${n}<span>${['field', 'act', 'won', 'smoked'].map((c) => `<i style="background:var(--${c})"></i>`).join('')}</span>${k === state.settings.look ? monster('happy') : ''}</button>`).join('')}</div>`,
   help: () => `<h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp:</p><a class="big call" href="tel:08008313131">0800 8 31 31 31</a><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small>
 <p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p>`,
-  moves: () => `<h2>So gehen die Übungen</h2><div class="moves" data-fit="moves">${CHALLENGES.map((c) => `<button data-act="demo" data-v="${c.id}">${c.name}</button>`).join('')}</div>`,
+  moves: () => `<h2>So gehen die Übungen</h2>${segments('moves', Object.entries(AREAS), 'area')}<div class="moves" data-fit="moves">${CHALLENGES.filter((c) => c.area === seg.moves).map((c) => `<button data-act="demo" data-v="${c.id}">${c.name}</button>`).join('')}</div>`,
   devices() {
     const ble = hasBluetooth();
     return `<h2>Geräte</h2><ul class="list" data-fit="devices"><li><div><h3>Körperwaage</h3><small>Renpho und baugleiche mit Bluetooth, oder von Hand</small></div><button class="go" data-act="weigh">Wiegen</button></li>
@@ -318,7 +318,7 @@ function fit(box) {
   label.textContent = `${now + 1} von ${page + 1}`;
   back.disabled = now === 0; next.disabled = now === page;
 }
-const segments = (name, map) => `<div class="segments" role="group" aria-label="Ansicht">${map.map(([k, n]) => `<button data-act="seg" data-v="${k}" aria-pressed="${k === seg[name]}">${n}</button>`).join('')}</div>`;
+const segments = (name, map, act = 'seg') => `<div class="segments" role="group" aria-label="Ansicht">${map.map(([k, n]) => `<button data-act="${act}" data-v="${k}" aria-pressed="${k === seg[name]}">${n}</button>`).join('')}</div>`;
 
 const SHIELD = '<svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -407,7 +407,7 @@ function entryTitle(e) {
   return `Hieper ${e.won ? 'besiegt' : 'nicht besiegt'}, ${Number(e.before)} auf ${Number(e.after)}${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
 }
 
-const MENU = [['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', 'Alle 16 zum Zuschauen'], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
+const MENU = [['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', `Alle ${CHALLENGES.length} zum Zuschauen`], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
   ['profile', 'Dein Profil', 'Name, Zigaretten, Rauchstopp'], ['health', 'Gesundheit', 'Gelenke, Diabetes, Gewicht'], ['data', 'Deine Daten', 'Sichern, laden, löschen']];
 const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-fit="menu">${MENU.filter(([k]) => !supporter() || ['moves', 'looks', 'health', 'data'].includes(k)).map(([k, n, text]) => `<button data-act="open" data-v="${k}"><span><b>${n}</b><small>${text}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div></div>`;
 
@@ -422,7 +422,7 @@ const lvNow = () => C.level(C.points(state, Date.now()).earned).n;
 
 function nextChallenge() {
   stopRound();
-  const recent = [...state.events.filter((e) => e.type === 'craving').flatMap((e) => e.challenges || []).slice(-3), ...fight.used].slice(-4);
+  const recent = [...state.events.slice(-30).flatMap((e) => e.challenges || []), ...fight.used].slice(-8);
   const c = pick({ place: fight.place, gentle: state.settings.gentle, calm: fight.calm, recent });
   Object.assign(fight, { step: 'ready', c, goal: target(c, fight.now, lvNow()), done: 0 });
   fight.used.push(c.id);
@@ -592,6 +592,7 @@ const act = {
   smoke: smokeSheet,
   look(v) { state.settings.look = v; save(); buzz(20); render(); openPanel('looks'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
   seg(v) { seg[tab] = v; render(); },
+  area(v) { seg.moves = v; pages.delete('moves'); openPanel('moves'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
   open: openPanel,
   page(v, b) { const box = b.closest('#sheet') ?? $('view'), key = box.querySelector('[data-fit]').dataset.fit; pages.set(key, (pages.get(key) ?? 0) + Number(v)); fit(box); },
   step(v, b) {

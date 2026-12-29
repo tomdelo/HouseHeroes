@@ -16,8 +16,8 @@ android {
         applicationId = "de.hieper.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.0"
+        versionCode = 13
+        versionName = "2.1"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("web"))
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

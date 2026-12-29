@@ -105,7 +105,8 @@ Tagesaufgaben müssen immer ohne Sport, Essen und Hieper machbar sein.
 
 ## Übungen vorführen
 
-`js/figure.js` enthält alle Bewegungen der Trainerin, `js/person.js` macht daraus einen räumlichen
+`js/moves.js` enthält die Haltungen aller Übungen, `js/figure.js` die Bewegung dazwischen und
+die Umgebung, `js/person.js` macht daraus einen räumlichen
 Körper mit Licht und Schatten (WebGL). Nach Änderungen
 daran einmal `node tools/export-wear.mjs` ausführen, damit die Uhr dieselben
 Bewegungen zeigt. Ein Test erinnert daran.
@@ -113,7 +114,7 @@ Bewegungen zeigt. Ein Test erinnert daran.
 ## Aufbau
 
 - `js/core.js` Punkte, Level, Ersparnis, Abzeichen (ohne DOM)
-- `js/challenges.js` Übungen, hier lassen sich neue ergänzen
+- `js/challenges.js` Übungen, `js/moves.js` ihre Vorführung. Eine neue Übung braucht beides
 - `js/devices.js` Waage, Puls, Bewegungssensor
 - `js/monster.js`, `js/smoke.js`, `js/mascot.js` die Figur
 - `js/app.js` Oberfläche

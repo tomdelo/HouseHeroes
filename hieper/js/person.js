@@ -35,17 +35,17 @@ export function rig(id, t) {
     else if (m.scroll === 'stairs') toe = [1, 0, 0];
     else if (dy <= 15 && dy >= 0) toe = unit([Math.sqrt(256 - dy * dy), dy - 4, 0]);
     else toe = unit([shin[1], -shin[0], 0]);
-    const fore = unit(sub(hand, elbow)), points = kind === 'up' ? [0, -1, 0] : fore;
-    const flat = kind === 'up' ? [1, 0, 0] : front ? [0, 0, 1] : [0, 0, 1];
+    const fore = unit(sub(hand, elbow)), points = kind === 'up' ? [0, -1, 0] : kind === 'floor' ? [1, 0, 0] : fore;
+    const flat = kind === 'up' ? [1, 0, 0] : kind === 'floor' ? [0, 1, 0] : front ? [0, 0, 1] : [0, 0, 1];
     const palm = unit(add(flat, points, -dot(flat, points)));
     limbs[n] = { a, b, c, toe, shoulder, elbow, hand: add(hand, fore, -4), points, palm, fist: kind === 'fist' ? 1 : 0 };
   }
   const U = [Math.sin(tilt * rad), -Math.cos(tilt * rad), 0], f0 = front ? [0, 0, 1] : [Math.cos(tilt * rad), Math.sin(tilt * rad), 0];
   const yaw = front ? 0.12 : m.head ? 0.2 : 0.5, F = front ? f0 : add(f0.map((x) => x * Math.cos(yaw)), [0, 0, 1], Math.sin(yaw)), R = cross(F, U).map((x) => -x);
-  const swing = Math.sin(p.phase * Math.PI * 4) * (m.scroll || id === 'jack' || id === 'cheer' ? 5 : 1.2);
+  const swing = Math.sin(p.phase * Math.PI * 4) * (m.scroll || ['jack', 'cheer', 'highknee', 'heels', 'skater', 'climber', 'starstep', 'sidestep'].includes(id) ? 5 : 1.2);
   const exhale = m.air && p.at > 0 && p.at < 1;
   return { front, up, ahead, wide, hip: v(p.hip, 0), neck: v(k.neck, 0), head, U, F, R, limbs, swing, phase: p.phase,
-    lung: m.air ? 1 + (p.at < 1 ? 1 - p.at : p.at - 1) * 0.1 : 1 + Math.sin(t / 600) * 0.015,
+    lung: m.air ? 1 + (p.at < 1 ? 1 - p.at : (p.at - 1) / (m.frames.length - 1)) * 0.1 : 1 + Math.sin(t / 600) * 0.015,
     lids: t % 3400 > 3250 || (m.air && !exhale) ? 1 : 0, mouth: exhale ? 1 : id === 'cheer' ? 2 : 0, slope: front ? 0.1 : m.wallLeft ? 0.1 : 0.3 };
 }
 
@@ -265,7 +265,8 @@ export function sculptor(canvas, slow = false) {
     f1('SL', g.slope); f1('LU', g.lung); f1('LD', g.lids); f1('MO', g.mouth); f1('FR', g.front ? 1 : 0);
     v3('HP', g.hip); v3('NK', g.neck); v3('HD', g.head); v3('U', g.U); v3('F', g.F); v3('R', g.R); v3('UP', g.up); v3('AH', g.ahead); v3('WI', g.wide);
     const t1 = add(add(g.head, g.U, 5.5), g.F, -11), drift = g.front ? [g.swing, 0, -3] : [-3 - g.swing * 0.6, 0, 0];
-    v3('T1', t1); v3('T2', add(add(t1, [0, 7, 0]), g.F, -4.5).map((x, i) => x + drift[i] * 0.4)); v3('T3', add(add(t1, [0, 23, 0]), drift));
+    const lay = (q) => { const low = Math.max(0, q[1] - GROUND + 4); return [q[0] - low, q[1] - low, q[2] + low * 0.4]; }; // im Liegen fällt der Zopf auf die Matte
+    v3('T1', lay(t1)); v3('T2', lay(add(add(t1, [0, 7, 0]), g.F, -4.5).map((x, i) => x + drift[i] * 0.4))); v3('T3', lay(add(add(t1, [0, 23, 0]), drift)));
     for (const [n, key] of [['A', 'a'], ['B', 'b'], ['C', 'c'], ['TO', 'toe'], ['S', 'shoulder'], ['E', 'elbow'], ['HA', 'hand'], ['PO', 'points'], ['PA', 'palm']]) gl.uniform3fv(u(`${n}[0]`), both.flatMap((l) => l[key]));
     gl.uniform1fv(u('FI[0]'), both.map((l) => l.fist));
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);

@@ -1,13 +1,16 @@
 // Die Trainerin: eine gezeichnete Person, die jede Übung vormacht.
 //
-// Jede Übung besteht aus Haltungen (Keyframes). Angegeben werden nur Hüfte,
+// Jede Übung besteht aus Haltungen (Keyframes), siehe moves.js. Angegeben werden nur Hüfte,
 // Neigung, Füße und Hände, Knie und Ellbogen rechnet joint() aus. So bleiben alle
 // Gliedmaßen gleich lang und die Proportionen natürlich. scene() liefert einfache Formen (Linien, Kreise,
 // Flächen) für die Umgebung. Die Person selbst zeichnet person.js räumlich, die flache Fassung hier springt ein,
 // solange das nicht bereit ist oder das Gerät kein WebGL kann.
 //
 // Koordinaten: Bühne 240 x 215, Boden bei y = 199, Knöchel im Stand bei y = 194.
+import { MOVES } from './moves.js';
 import { EDGE, trainer } from './person.js';
+
+export { MOVES };
 
 export const W = 240, H = 215, GROUND = 199;
 export const BONES = { torso: 47, thigh: 36, shin: 36, upper: 26, fore: 26 };
@@ -17,83 +20,6 @@ const INK = '#2b1a1f', SKIN = '#e0a684', SKIN_S = '#c98a68', SKIN2 = '#c08464', 
   TOP = '#1aa79c', TOP_S = '#128279', TOP2 = '#117c73', TOP2_S = '#0c635c', LEGS = '#39425f', LEGS_S = '#2a3149', LEGS2 = '#282f47', LEGS2_S = '#1f2538',
   HAIR = '#4b2c20', HAIR_S = '#3d2319', HAIR_L = '#76482f', SHOE = '#ff6b57', SHOE_S = '#cf4f3f',
   PROP = '#d3c8df', PROP2 = '#ab9abd', SHADOW = '#b7a8c8', MOVE = '#ff6b57', WATER = '#6fc3ee';
-
-// n = naher, f = ferner Arm oder Bein (seitlich). Von vorn: n = links, f = rechts im Bild.
-// ms = Zeit bis zu dieser Haltung, hold = so lange halten, cap = Ansage dabei.
-const stand = { hip: [110, 123], lean: 2, nf: [112, 194], ff: [107, 194], nh: [117, 121], fh: [109, 121] };
-const front = { hip: [120, 122.2], lean: 0, nf: [108, 194], ff: [132, 194], nh: [97, 119], fh: [143, 119] };
-const sit = { hip: [88, 156], lean: 0, nf: [124, 191], ff: [121, 191], nh: [104, 150], fh: [102, 150] };
-
-export const MOVES = {
-  // Keine Übung: Die Trainerin feiert Meilensteine mit
-  cheer: { view: 'front', key: 1, confetti: true, frames: [
-    { hip: [120, 129], lean: 0, nf: [106, 194], ff: [134, 194], nh: [84, 92], fh: [156, 92], ms: 380, hold: 60, cap: '' },
-    { hip: [120, 114], lean: 0, nf: [104, 183], ff: [136, 183], nh: [88, 36], fh: [152, 36], ms: 340, hold: 90, cap: '' }] },
-  squat: { view: 'side', key: 1, frames: [
-    { ...stand, nh: [160, 82], fh: [158, 80], ms: 1100, hold: 350, cap: 'Hoch, Po anspannen' },
-    { hip: [84, 160], lean: 38, nf: [112, 194], ff: [107, 194], nh: [162, 108], fh: [160, 106], ms: 1500, hold: 450, cap: 'Po nach hinten, langsam runter' }] },
-  jack: { view: 'front', key: 2, linear: true, frames: [
-    { ...front, nf: [112, 194], ff: [128, 194], ms: 260, hold: 160, cap: 'Zu' },
-    { hip: [120, 113], lean: 0, nf: [100, 183], ff: [140, 183], nh: [56, 66], fh: [184, 66], ms: 220, hold: 0, cap: 'Auf' },
-    { hip: [120, 128], lean: 0, nf: [88, 194], ff: [152, 194], nh: [98, 31], fh: [142, 31], ms: 220, hold: 200, cap: 'Auf' },
-    { hip: [120, 113], lean: 0, nf: [100, 183], ff: [140, 183], nh: [56, 66], fh: [184, 66], ms: 220, hold: 0, cap: 'Zu' }] },
-  lunge: { view: 'side', key: 1, frames: [
-    { ...stand, nh: [118, 112], fh: [116, 112], ms: 1000, hold: 250, cap: 'Zurück in den Stand' },
-    { hip: [106, 158], lean: 2, nf: [148, 194], ff: [60, 187], nh: [114, 147], fh: [112, 147], ms: 1200, hold: 450, cap: 'Großer Schritt, Knie Richtung Boden' },
-    { ...stand, nh: [118, 112], fh: [116, 112], ms: 1000, hold: 250, cap: 'Zurück in den Stand' },
-    { hip: [106, 158], lean: 2, nf: [60, 187], ff: [148, 194], nh: [114, 147], fh: [112, 147], ms: 1200, hold: 450, cap: 'Jetzt das andere Bein' }] },
-  box: { view: 'side', hand: 'fist', key: 1, frames: [
-    { hip: [106, 131], lean: 8, nf: [124, 194], ff: [88, 194], nh: [139, 68], fh: [133, 64], ms: 220, hold: 260, cap: 'Deckung hoch' },
-    { hip: [111, 131], lean: 11, nf: [124, 194], ff: [88, 194], nh: [170, 76], fh: [136, 64], ms: 150, hold: 110, cap: 'Links!' },
-    { hip: [106, 131], lean: 8, nf: [124, 194], ff: [88, 194], nh: [139, 68], fh: [133, 64], ms: 200, hold: 160, cap: 'Deckung hoch' },
-    { hip: [113, 131], lean: 13, nf: [124, 194], ff: [90, 191], nh: [138, 68], fh: [174, 74], ms: 150, hold: 110, cap: 'Rechts!' }] },
-  dance: { view: 'front', key: 0, notes: true, frames: [
-    { hip: [109, 129], lean: 9, nf: [100, 194], ff: [140, 194], nh: [70, 48], fh: [170, 98], ms: 420, hold: 80, cap: 'Hüfte nach links' },
-    { hip: [120, 125], lean: 0, nf: [100, 194], ff: [140, 194], nh: [66, 78], fh: [174, 78], ms: 300, hold: 0, cap: 'und' },
-    { hip: [131, 129], lean: -9, nf: [100, 194], ff: [140, 194], nh: [70, 98], fh: [170, 48], ms: 420, hold: 80, cap: 'Hüfte nach rechts' },
-    { hip: [120, 125], lean: 0, nf: [100, 194], ff: [140, 194], nh: [66, 78], fh: [174, 78], ms: 300, hold: 0, cap: 'und' }] },
-  pushup: { view: 'side', key: 1, hand: 'up', wall: 172.5, frames: [
-    { hip: [106, 125], lean: 15, nf: [88, 194], ff: [84, 194], nh: [169, 82], fh: [169, 78], ms: 1100, hold: 300, cap: 'Kräftig wegdrücken' },
-    { hip: [118, 129], lean: 25, nf: [88, 194], ff: [84, 193], nh: [169, 82], fh: [169, 78], ms: 1400, hold: 350, cap: 'Brust langsam zur Wand' }] },
-  plank: { view: 'side', hand: 'fist', key: 0, head: 80, mat: true, frames: [
-    { hip: [108, 178], lean: 82, nf: [37, 187], ff: [40, 187], nh: [181, 195], fh: [180, 194], ms: 1600, hold: 500, cap: 'Bauch fest, Po nicht hängen lassen' },
-    { hip: [108, 176], lean: 80, nf: [37, 187], ff: [40, 187], nh: [181, 195], fh: [180, 194], ms: 1600, hold: 500, cap: 'Ruhig weiteratmen' }] },
-  wall: { view: 'side', key: 1, wallLeft: 78.5, frames: [
-    { hip: [90, 135], lean: 0, nf: [126, 194], ff: [122, 194], nh: [98, 133], fh: [96, 133], ms: 1200, hold: 300, cap: 'Rücken an die Wand' },
-    { hip: [90, 158], lean: 0, nf: [126, 194], ff: [122, 194], nh: [116, 146], fh: [113, 146], ms: 1500, hold: 3000, cap: 'Knie im rechten Winkel, halten' }] },
-  calf: { view: 'side', key: 1, farHand: 'up', wall: 159.5, frames: [
-    { ...stand, fh: [156, 92], ms: 1100, hold: 250, cap: 'Langsam absenken' },
-    { hip: [117, 114], lean: 1, nf: [119.5, 185], ff: [114.5, 185], nh: [121, 112], fh: [156, 86], ms: 800, hold: 600, cap: 'Auf die Zehenspitzen' }] },
-  stairs: { view: 'side', farHand: 'fist', key: 1, linear: true, scroll: 'stairs', frames: [
-    { hip: [108, 126], lean: 7, nf: [92, 194], ff: [126, 176], nh: [134, 112], fh: [146, 102], ms: 420, hold: 0, cap: 'Ganzen Fuß aufsetzen' },
-    { hip: [109, 119], lean: 7, nf: [112, 166], ff: [109, 185], nh: [116, 116], fh: [146, 102], ms: 420, hold: 0, cap: 'Ganzen Fuß aufsetzen' },
-    { hip: [108, 126], lean: 7, nf: [126, 176], ff: [92, 194], nh: [100, 114], fh: [146, 102], ms: 420, hold: 0, cap: 'Aus dem Bein hochdrücken' },
-    { hip: [109, 119], lean: 7, nf: [109, 185], ff: [112, 166], nh: [116, 116], fh: [146, 102], ms: 420, hold: 0, cap: 'Aus dem Bein hochdrücken' }] },
-  walk: { view: 'side', hand: 'fist', key: 0, linear: true, scroll: 'floor', frames: [
-    { hip: [110, 127], lean: 4, nf: [131, 194], ff: [90, 189], nh: [90, 114], fh: [142, 106], ms: 300, hold: 0, cap: 'Große Schritte' },
-    { hip: [110, 124], lean: 4, nf: [110.5, 194], ff: [106, 180], nh: [113, 122], fh: [117, 122], ms: 300, hold: 0, cap: 'Große Schritte' },
-    { hip: [110, 127], lean: 4, nf: [90, 189], ff: [131, 194], nh: [142, 106], fh: [90, 114], ms: 300, hold: 0, cap: 'Arme schwingen mit' },
-    { hip: [110, 124], lean: 4, nf: [106, 180], ff: [110.5, 194], nh: [117, 122], fh: [113, 122], ms: 300, hold: 0, cap: 'Arme schwingen mit' }] },
-  sprint: { view: 'side', hand: 'fist', key: 0, linear: true, scroll: 'lamp', frames: [
-    { hip: [108, 124], lean: 11, nf: [126, 194], ff: [74, 170], nh: [94, 102], fh: [143, 82], ms: 190, hold: 0, cap: 'Locker traben' },
-    { hip: [108, 127], lean: 11, nf: [102, 194], ff: [114, 172], nh: [116, 104], fh: [120, 104], ms: 190, hold: 0, cap: 'Locker traben' },
-    { hip: [108, 124], lean: 11, nf: [74, 170], ff: [126, 194], nh: [143, 82], fh: [94, 102], ms: 190, hold: 0, cap: 'Locker traben' },
-    { hip: [108, 127], lean: 11, nf: [114, 172], ff: [102, 194], nh: [120, 104], fh: [116, 104], ms: 190, hold: 0, cap: 'Locker traben' }] },
-  press: { view: 'front', hand: 'up', key: 0, squeeze: true, frames: [
-    { ...front, nh: [121.6, 99], fh: [118.4, 99], ms: 500, hold: 2200, cap: 'Fest drücken, weiteratmen' },
-    { ...front, nh: [118, 102], fh: [122, 102], ms: 500, hold: 700, cap: 'Kurz lockern' }] },
-  legs: { view: 'side', key: 1, chair: true, frames: [
-    { ...sit, ms: 900, hold: 200, cap: 'Langsam ab' },
-    { ...sit, nf: [158, 152], ms: 900, hold: 700, cap: 'Bein strecken, Zehen hoch' },
-    { ...sit, ms: 900, hold: 200, cap: 'Langsam ab' },
-    { ...sit, ff: [158, 152], ms: 900, hold: 700, cap: 'Andere Seite' }] },
-  breath: { view: 'front', key: 0, air: true, start: 6000, frames: [
-    { ...front, hip: [120, 122.2], nh: [111, 104], fh: [129, 104], ms: 4000, hold: 0, cap: 'Durch die Nase ein, 4 Sekunden' },
-    { ...front, hip: [120, 122.7], nh: [114, 109], fh: [126, 109], ms: 6000, hold: 0, cap: 'Durch den Mund aus, 6 Sekunden' }] },
-  water: { view: 'side', hand: 'fist', key: 1, chair: true, glass: true, frames: [
-    { ...sit, nh: [128, 126], ms: 1000, hold: 700, cap: 'Schultern locker' },
-    { ...sit, lean: -3, nh: [102.5, 96.5], ms: 1000, hold: 1600, cap: 'Kleine Schlucke' }] },
-};
 
 // Zweigliedrige Kette: Wo liegt das Gelenk zwischen a und b? sign wählt die Beugerichtung.
 export function joint(a, b, l1, l2, sign) {
@@ -115,7 +41,7 @@ export function pose(id, t) {
   for (let i = 0; i < frames.length; i++) {
     const a = frames[i], b = frames[(i + 1) % frames.length];
     const out = (k, cap) => ({ ...Object.fromEntries(['hip', 'lean', 'nf', 'ff', 'nh', 'fh'].map((p) => [p, mix(a[p], b[p], k)])), cap, phase, at: (i + k) % frames.length });
-    if (x < a.hold) return out(0, a.cap);
+    if (x < a.hold) return out(0, a.rest ?? a.cap);
     x -= a.hold;
     if (x < b.ms) { const k = x / b.ms; return out(linear ? k : k * k * (3 - 2 * k), b.cap); }
     x -= b.ms;
@@ -220,7 +146,7 @@ export function scene(id, t) {
     const wrist = [a.end[0] - f[0] * 4.5, a.end[1] - f[1] * 4.5];
     part(sh, a.mid, [[0.3, 4.4, 4.4], [0.4, 4.7, 4.9], [0.75, 3.8, 3.9], [1, 3.5, 3.5], [1.1, 2.4, 2.4]], c, s);
     // Hand
-    const d = kind === 'up' ? [0, -1] : f, n = [d[1], -d[0]];
+    const d = kind === 'up' ? [0, -1] : kind === 'floor' ? [1, 0] : f, n = [d[1], -d[0]];
     const q = (u, v) => [wrist[0] + d[0] * u + n[0] * v, wrist[1] + d[1] * u + n[1] * v];
     if (kind === 'fist') {
       soft(c, [q(0.5, -2.6), q(4, -4.1), q(8, -3.6), q(9.2, 0), q(8, 3.5), q(4, 4), q(0.5, 2.6)]);
@@ -244,7 +170,7 @@ export function scene(id, t) {
   const tail = () => {
     if (isFront) { soft(HAIR_S, [h(6, -6), h(10, -3), h(12 + swing * 0.4, 6), h(11.5 + swing, 17), h(9 + swing, 22), h(7.6 + swing * 0.6, 14), h(6, 4)]); return; }
     // Der Zopf hängt immer nach unten, egal wie der Kopf geneigt ist
-    const r = h(-9, -5), g = (x, y) => [r[0] + x, r[1] + y];
+    const r = h(-9, -5), g = (x, y) => { const low = Math.max(0, r[1] + y - GROUND + 3); return [r[0] + x - low, r[1] + y - low]; }; // im Liegen fällt er auf die Matte
     soft(HAIR_S, [r, g(-4, -2.6), g(-8.5 - swing * 0.3, 2), g(-9.5 - swing * 0.6, 11), g(-7 - swing, 20), g(-5 - swing * 0.7, 12), g(-3.4, 5)]);
     line(HAIR_L, 0.8, g(-3, -1), g(-7 - swing * 0.3, 3), g(-7.8 - swing * 0.6, 11));
   };
@@ -284,7 +210,7 @@ export function scene(id, t) {
   /* Rumpf: u läuft von der Hüfte zum Hals, v nach vorn (seitlich) oder nach rechts (von vorn) */
   const up = dir(p.lean, BONES.torso), ahead = dir(p.lean + 90, 1);
   const b = (u, v) => [p.hip[0] + up[0] * u + ahead[0] * v, p.hip[1] + up[1] * u + ahead[1] * v];
-  const breath = m.air ? 1 + (p.at < 1 ? 1 - p.at : p.at - 1) * 0.09 : 1 + Math.sin(t / 600) * 0.012;
+  const breath = m.air ? 1 + (p.at < 1 ? 1 - p.at : (p.at - 1) / (m.frames.length - 1)) * 0.09 : 1 + Math.sin(t / 600) * 0.012;
   const neckPart = () => { part(plus(k.neck, dir(p.lean, -3)), h(isFront ? 0 : -2.5, 6), [[-0.2, 5, 5], [0.2, 4.6, 4.2], [0.7, 4, 3.8], [1.1, 4, 3.8]], isFront ? SKIN : SKIN, SKIN_S); };
   const trunk = () => {
     const w = breath;
@@ -313,7 +239,7 @@ export function scene(id, t) {
       const q = (x, y) => plus(g, [x * Math.cos(a * rad) - y * Math.sin(a * rad), x * Math.sin(a * rad) + y * Math.cos(a * rad)]);
       const level = -4 + lift * 3;
       poly('#cfe3ee', q(-6, -11), q(6, -11), q(4.8, 8), q(-4.8, 8)); poly(WATER, q(-5.4, level + lift * 5), q(5.4, level - lift * 5), q(4.4, 7), q(-4.4, 7));
-      line('#9dbccc', 0.9, q(-6, -11), q(-4.8, 8), q(4.8, 8), q(6, -11)); line('#ffffff', 0.9, q(3.6, -8), q(3, 4)); glass = out.slice(glassAt).map(zoom);
+      line('#9dbccc', 0.9, q(-6, -11), q(-4.8, 8), q(4.8, 8), q(6, -11)); line('#ffffff', 0.9, q(3.6, -8), q(3, 4)); glass = out.slice(glassAt).map(zoom(zoomOf(id)));
     }
     arm(k.nS, k.nArm, true, m.hand);
   }
@@ -327,20 +253,20 @@ export function scene(id, t) {
     line(['#ff6b57', '#e6c619', '#1aa79c', '#ab9abd'][i % 4], 4, [x, y], [x + Math.cos(a) * 5, y + Math.sin(a) * 5]);
   }
   if (m.air) { // Luftwölkchen: beim Einatmen herein, beim Ausatmen hinaus
-    const inhale = p.at >= 1 || p.at === 0, q = inhale ? 1 - (p.at === 0 ? 1 : p.at - 1) : p.at;
+    const inhale = p.at >= 1 || p.at === 0, q = p.at === 0 || (p.at === 1 && m.frames[1].rest) ? 0 : inhale ? 1 - (p.at - 1) / (m.frames.length - 1) : p.at;
     for (const [x, y, r] of [[-26, 8, 3.5], [-40, 0, 5], [-56, 7, 7]]) if (q > 0.03) dot(PROP2, [head[0] + x * (0.45 + q * 0.75), head[1] + 6 + y * q], Math.max(0.5, r * q));
   }
-  return { shapes: out.map(zoom), cap: p.cap, before, after, glass };
+  return { shapes: out.map(zoom(zoomOf(id))), cap: p.cap, before, after, glass };
 }
 
 // Vergrößert alles um den Fußpunkt, damit die Person die Bühne füllt
-export const Z = 1.14;
-const zx = (x) => 120 + (x - 120) * Z, zy = (y) => GROUND + (y - GROUND) * Z;
-function zoom([type, color, ...v]) {
+export const zoomOf = (id) => MOVES[id].zoom ?? 1.14;
+const zoom = (Z) => ([type, color, ...v]) => {
+  const zx = (x) => 120 + (x - 120) * Z, zy = (y) => GROUND + (y - GROUND) * Z;
   if (type === 'c') return [type, color, zx(v[0]), zy(v[1]), v[2] * Z];
   const xy = (list) => list.map((x, i) => (i % 2 ? zy(x) : zx(x)));
   return type === 'l' ? [type, color, v[0] * Z, ...xy(v.slice(1))] : [type, color, ...xy(v)];
-}
+};
 
 export function paint(ctx, shapes) {
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -372,7 +298,7 @@ export function play(canvas, id, onCaption) {
     if (who) { // Umgebung, Trainerin, dann was davor liegt
       const px = Math.min(scale, (fine * scale) / devicePixelRatio);
       paint(ctx, s.shapes.slice(0, s.before));
-      who.draw(id, t, px, Z); ctx.drawImage(who.canvas, -EDGE, -EDGE, who.canvas.width / px, who.canvas.height / px);
+      who.draw(id, t, px, zoomOf(id)); ctx.drawImage(who.canvas, -EDGE, -EDGE, who.canvas.width / px, who.canvas.height / px);
       paint(ctx, [...s.glass, ...s.shapes.slice(s.after)]);
     } else paint(ctx, s.shapes);
     ctx.restore(); return s.cap; };

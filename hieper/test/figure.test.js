@@ -24,6 +24,13 @@ test('Arme und Beine behalten ihre Länge, Hände und Füße erreichen ihr Ziel'
   }
 });
 
+test('Kein Ellbogen und kein Knie klappt plötzlich um', () => {
+  for (const id of Object.keys(MOVES)) {
+    const at = times(id, 1500).map((t) => skeleton(id, pose(id, t)));
+    at.forEach((k, i) => { for (const l of ['nLeg', 'fLeg', 'nArm', 'fArm']) assert.ok(dist(k[l].mid, at[(i + 1) % at.length][l].mid) < 11, `${id} ${l} bei Bild ${i}: ${dist(k[l].mid, at[(i + 1) % at.length][l].mid).toFixed(1)}`); });
+  }
+});
+
 test('Bewegung läuft ohne Sprung in die nächste Runde', () => {
   for (const id of Object.keys(MOVES)) {
     const a = pose(id, cycle(id) - 1), b = pose(id, 0);
@@ -37,6 +44,9 @@ test('Haltung stimmt: Kniebeuge, Wandsitz, Unterarmstütz', () => {
   assert.ok(Math.abs(s.nLeg.mid[1] - s.nH[1]) < 6, 'Oberschenkel waagerecht');
   assert.ok(s.nLeg.mid[0] - s.nLeg.end[0] < 15, 'Knie nicht über den Zehen');
   const w = key('wall');
+  const d = skeleton('deadbug', MOVES.deadbug.frames[0]), b = skeleton('birddog', MOVES.birddog.frames[0]);
+  assert.ok(Math.abs(d.nLeg.mid[0] - d.nH[0]) < 8 && Math.abs(d.nLeg.mid[1] - d.nLeg.end[1]) < 8, 'Käfer: Beine im rechten Winkel');
+  assert.ok(Math.abs(b.nLeg.mid[0] - b.nH[0]) < 8 && b.nLeg.mid[1] > 188, 'Vierfüßler: Knie unter der Hüfte am Boden');
   assert.ok(Math.abs(w.nLeg.mid[1] - w.nH[1]) < 4 && Math.abs(w.nLeg.mid[0] - w.nLeg.end[0]) < 4, 'rechter Winkel');
   const p = skeleton('plank', MOVES.plank.frames[0]);
   assert.ok(Math.abs(p.nArm.mid[0] - p.nS[0]) < 4, 'Ellbogen unter der Schulter');
