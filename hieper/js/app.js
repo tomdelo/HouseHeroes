@@ -5,6 +5,7 @@ import { trainer } from './person.js';
 import * as S from './streak.js';
 import * as T from './team.js';
 import * as K from './ki.js';
+import * as D from './diary.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
 import { live } from './mascot.js';
@@ -28,10 +29,10 @@ let joining = null; // Code aus einer Einladung, '' = Mitspielen ohne Code, null
 let fight = null;
 let pulse = null, dropHeart = null, dropScale = null;
 let chartDay = null;
-const seg = { belohnung: 'wishes', verlauf: 'days', moves: 'legs', coach: 'chat' };
+const seg = { belohnung: 'wishes', verlauf: 'days', moves: 'legs', coach: 'chat', diary: 'write' };
 let sugar = null; // letzter Wert vom Sensor, nur in der Android-App
 
-function checked(raw) { const s = C.normalize(raw); if (s) s.ai = K.restore(s.ai); return s; }
+function checked(raw) { const s = C.normalize(raw); if (!s) return null; s.ai = K.restore(s.ai); return D.restore(s); }
 function load() {
   try { return checked(JSON.parse(localStorage.getItem(KEY))) ?? C.newState(); } catch { return C.newState(); }
 }
@@ -184,7 +185,7 @@ function heute() {
   return `<div class="home"><header class="hero">
 <div class="top"><span>${s.name ? `Hallo ${esc(s.name)}` : 'Hallo'}</span><button class="purse" data-act="tab" data-v="belohnung" aria-label="${p.balance} Punkte, zu den Belohnungen">${nf(p.balance)} Punkte</button></div>
 <div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
-${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="den"><button class="stage pet" aria-label="Hieper. Antippen, streicheln oder ziehen.">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button><p class="say" role="status"></p></div>
+${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="den"><button class="stage pet" aria-label="Hieper. Antippen, streicheln oder ziehen.">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button><p class="say" role="status"></p><button class="book" data-act="open" data-v="diary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.500 3v18M12 8h4M12 12h4"/></svg>Tagebuch${unread() ? '<i class="dot" title="Neue Zusammenfassung"></i>' : ''}</button></div>
 <button class="big" data-act="fight">Ich hab Hieper!</button>
 <div class="links"><button class="link" data-act="smoke">Ich habe geraucht</button>${state.ai ? '<button class="link" data-act="open" data-v="coach">Mit dem Coach reden</button>' : ''}</div></header>
 <div class="tiles">
@@ -251,7 +252,7 @@ const teamForm = (kind) => sheet(`<form data-form="team" data-id="${kind}"><h2>$
 
 /* ---------- Coach (KI) ---------- */
 
-const KI_INFO = 'Der Coach ist eine KI von OpenAI. Dorthin gehen nur deine Nachrichten und Spieldaten: Stärke, Auslöser, Tageszeit, Übungen, Serie und Level. Kein Name, kein Zucker, kein Gewicht, keine Zigaretten.';
+const KI_INFO = 'Der Coach ist eine KI von OpenAI. Dorthin gehen nur deine Nachrichten und Spieldaten, das Tagebuch nur, wenn du es dort erlaubst: Stärke, Auslöser, Tageszeit, Übungen, Serie und Level. Kein Name, kein Zucker, kein Gewicht, keine Zigaretten.';
 let chat = [], waiting = false, reviewing = false; // Das Gespräch lebt nur, solange die App offen ist
 const lines = () => (state.ai?.lines?.day === C.dayKey(Date.now()) ? state.ai.lines : null);
 let fetching = 0;
@@ -318,6 +319,57 @@ async function talk(text) {
   redrawCoach();
 }
 
+/* ---------- Tagebuch ---------- */
+
+const DRAFT = 'hieper.draft'; // Angefangener Text, falls das Blatt zugeht
+const draft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT)); return d?.day === C.dayKey(Date.now()) ? d : null; } catch { return null; } };
+const unread = () => state.digest.list.some((x) => !x.seen);
+let editing = null, digesting = false, shownDigest = 0, digestTry = 0; // shownDigest: 0 = neueste
+const longDate = (t) => new Date(t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+function diaryForm(now) {
+  const old = editing ? state.diary.find((e) => e.id === editing) : D.entryOf(state, now), e = { ...old, ...(editing ? null : draft()) };
+  return `<form data-form="diary" data-id="${editing ? esc(editing) : ''}"><div class="moods" role="radiogroup" aria-label="Wie war der Tag?">${D.MOODS.map(([m, n], i) => `<label><input type="radio" name="mood" value="${i + 1}" ${Number(e.mood) === i + 1 ? 'checked' : ''}><img src="img/${m}.webp" alt=""><span>${n}</span></label>`).join('')}</div>
+<label for="d-text">${longDate(old?.t ?? now)}<textarea id="d-text" name="text" maxlength="${D.MAX}" required placeholder="Was war heute los? Was war schön, was war schwer?">${esc(e.text ?? '')}</textarea></label>
+<label class="check" for="d-own"><input id="d-own" name="own" type="checkbox" ${e.own ? 'checked' : ''}><span>Nur für mich<br><small>Diesen Eintrag liest Hieper nie.</small></span></label>
+<div class="two">${editing ? `<button type="button" data-act="deldiary" data-v="${esc(editing)}">Löschen</button>` : cancel}<button class="go">Speichern</button></div></form>`;
+}
+const face = (e) => (e.mood ? `<img class="face" src="img/${D.MOODS[e.mood - 1][0]}.webp" alt="${D.MOODS[e.mood - 1][1]}">` : '<i class="face"></i>');
+const diaryList = () => (state.diary.length ? `<ul class="list pagesof" data-fit="diary">${state.diary.toReversed().map((e) => `<li><button data-act="editdiary" data-v="${esc(e.id)}">${face(e)}<span><b>${longDate(e.t)}</b><small>${e.own ? 'Nur für dich. ' : ''}${esc(e.text)}</small></span></button></li>`).join('')}</ul>` : '<p>Noch leer. Ein, zwei Sätze am Abend reichen schon.</p>') + done;
+const dayPick = () => `<div class="days" role="group" aria-label="Tage für die Zusammenfassung">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-act="digestday" data-v="${d}" aria-pressed="${state.digest.days.includes(d)}">${D.WEEK[d]}</button>`).join('')}</div>`;
+function diaryStory(now) {
+  if (!state.ai) return `<p>Hieper kann dein Tagebuch an festen Tagen zusammenfassen. Dafür muss der Coach eingeschaltet sein.</p><button class="go" data-act="open" data-v="coach">Coach einschalten</button><button data-act="shut">Schließen</button>`;
+  if (!state.digest.on) return `<div class="row"><p>Soll ich dir dein Tagebuch zusammenfassen? Such dir die Tage aus. Ich lese abends, sobald du geschrieben hast.</p><div class="peek">${monster('happy')}</div></div>${dayPick()}
+<small>Dafür gehen deine Einträge an die KI von OpenAI, auch Namen, die du darin nennst. Nicht mit gehen Einträge mit "Nur für mich" und alles über Zucker, Gesundheit oder Notlagen. OpenAI kann Texte eine Zeit lang aufbewahren, um Missbrauch zu prüfen.</small>
+<button class="go" data-act="digeston">Einverstanden, lies mit</button><button data-act="shut">Schließen</button>`;
+  const { list } = state.digest, x = list.at(-1 - shownDigest), n = D.fresh(state, now).length;
+  const body = digesting ? '<p role="status">Pst, ich lese gerade …</p>' : x ? `<article class="story"><div class="row"><div><small>${date(x.from)}${C.dayKey(x.from) === C.dayKey(x.to) ? '' : ` bis ${date(x.to)}`}</small><h3>${esc(x.title)}</h3></div><div class="peek">${monster('happy')}</div></div><p>${esc(x.text)}</p><p><b>${esc(x.line)}</b></p></article>${list.length > 1 ? `<div class="pager"><button data-act="digestpage" data-v="1" ${shownDigest >= list.length - 1 ? 'disabled' : ''}>Ältere</button><span role="status">${list.length - shownDigest} von ${list.length}</span><button data-act="digestpage" data-v="-1" ${shownDigest ? '' : 'disabled'}>Neuere</button></div>` : ''}`
+    : '<p>Noch nichts zu erzählen. Schreib an mindestens zwei Tagen etwas auf, dann fasse ich es zusammen.</p>';
+  return `${body}<div class="two"><button data-act="digestnow" ${n && !digesting ? '' : 'disabled'}>${n ? `Jetzt, ${pl(n, 'Eintrag', 'Einträge')}` : 'Nichts Neues'}</button>${done}</div><button class="link" data-act="open" data-v="digest">${state.digest.days.length === 7 ? 'Jeden Tag' : `Immer ${[1, 2, 3, 4, 5, 6, 0].filter((d) => state.digest.days.includes(d)).map((d) => D.WEEK[d]).join(', ')}`}. Ändern</button>`;
+}
+function diaryPanel(now) {
+  const view = { write: diaryForm, list: diaryList, story: diaryStory }[seg.diary];
+  return `<h2>${editing ? 'Eintrag ändern' : 'Tagebuch'}</h2>${editing ? '' : segments('diary', [['write', 'Schreiben'], ['list', 'Einträge'], ['story', `Hieper erzählt${unread() ? ' •' : ''}`]], 'diarytab')}${view(now)}`;
+}
+async function makeDigest(byHand) {
+  const now = Date.now(), entries = D.fresh(state, now), { ai } = state;
+  if (digesting || !ai || !state.digest.on || !entries.length || (!byHand && (!D.due(state, now) || now - digestTry < 30 * 60000))) return;
+  digesting = true; digestTry = now;
+  if (byHand) refreshDiary();
+  try {
+    const x = await K.ask('diary', ai.code, { data: K.collect(state, now), entries: D.parcel(entries) });
+    if (state.ai?.code === ai.code && state.digest.on) {
+      D.keep(state, x, entries, now); shownDigest = 0; save();
+      if (!byHand) { toast('Hieper hat dein Tagebuch zusammengefasst.'); if (tab === 'heute' && !fight && !$('sheet').open) render(); }
+    }
+  } catch (e) { if (byHand) toast(e.message); else console.warn('Keine Zusammenfassung', e.message); }
+  digesting = false; refreshDiary();
+}
+const refreshDiary = () => { if (panel === 'diary' && seg.diary === 'story' && $('sheet').open) openPanel('diary'); };
+function markSeen() {
+  const x = state.digest.list.at(-1 - shownDigest);
+  if (x && !x.seen) { x.seen = true; save(); }
+}
+
 /* ---------- Details zu den Kacheln und zum Menü ---------- */
 
 let panel = null; // offenes Detailblatt, wird bei Änderungen neu gezeichnet
@@ -346,6 +398,8 @@ const PANELS = {
   earn: () => `<h2>So sammelst du Punkte</h2><ul class="list">${[['Hieper besiegt', C.POINTS.craving], ['Jede Sportrunde dabei', C.POINTS.round], ['Ein rauchfreier Tag', C.POINTS.day], ['Einmal pro Woche wiegen', C.POINTS.weighIn], ['Truhe, einmal am Tag', '10 bis 40'], ['Angriff auf den Boss', C.POINTS.round], ['Boss besiegt', T.WIN_POINTS]].map(([n, x]) => `<li><span>${n}</span><b>+${x}</b></li>`).join('')}</ul><p>Eine Zigarette kostet dich keine Punkte.</p>`,
   looks: () => `<h2>Deine Farben</h2><div class="looks">${Object.entries(C.LOOKS).map(([k, n]) => `<button data-look="${k}" data-act="look" data-v="${k}" aria-pressed="${k === state.settings.look}">${n}<span>${['field', 'act', 'won', 'smoked'].map((c) => `<i style="background:var(--${c})"></i>`).join('')}</span>${k === state.settings.look ? monster('happy') : ''}</button>`).join('')}</div>`,
   coach: (now) => (!state.ai ? coachStart() : `<div class="row"><h2>Dein Coach</h2><button class="link" data-act="open" data-v="kioff">Ausschalten</button></div>${segments('coach', [['chat', 'Chat'], ['week', 'Deine Woche']], 'coachtab')}${seg.coach === 'week' ? weekView(now) : chatView()}`),
+  diary: (now) => diaryPanel(now),
+  digest: () => `<h2>Wann soll Hieper erzählen?</h2>${dayPick()}<p class="soft">Er liest abends, sobald du geschrieben hast. Fehlt der Eintrag, kommt er am nächsten Tag.</p><button data-act="digestoff">Nicht mehr mitlesen lassen</button><button class="go" data-act="diarytab" data-v="story">Fertig</button>`,
   kioff: () => `<h2>Coach ausschalten?</h2><p>Chat und Rückblick werden gelöscht, es geht nichts mehr an OpenAI. Mit dem Code kannst du ihn jederzeit wieder einschalten.</p><small>${KI_INFO}</small><button data-act="kioff">Coach ausschalten</button>`,
   help: () => `<h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp:</p><a class="big call" href="tel:08008313131">0800 8 31 31 31</a><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small>
 <p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p>`,
@@ -360,12 +414,13 @@ ${ble ? '' : `<small>${embedded ? 'In dieser Vorschau ist Bluetooth gesperrt.' :
   profile: () => `<h2>Dein Profil</h2><form data-form="profile"><input type="hidden" name="part" value="basic">${nameField(state.settings)}${cigFields(state.settings)}${quitField(state.settings)}<div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
   health: () => `<h2>Gesundheit</h2><form data-form="profile"><input type="hidden" name="part" value="health">${healthFields(state.settings)}
 ${supporter() ? '' : `<label class="check" for="f-hide"><input id="f-hide" name="hideWeight" type="checkbox" ${state.settings.hideWeight ? 'checked' : ''}><span>Gewicht nie anzeigen<br><small>Die Waage zählt trotzdem fürs Spiel.</small></span></label>`}<div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
-  data: () => `<h2>Deine Daten</h2><p class="soft">Alles liegt nur auf diesem Gerät. ${state.team ? 'Ausnahme: Dein Team bekommt deinen Namen und deine Treffer. ' : ''}${state.ai ? 'Der Coach schickt deine Nachrichten und Spieldaten an OpenAI. ' : ''}Beim Handywechsel nimmst du die Sicherung mit.</p>
+  data: () => `<h2>Deine Daten</h2><p class="soft">Alles liegt nur auf diesem Gerät. ${state.team ? 'Ausnahme: Dein Team bekommt deinen Namen und deine Treffer. ' : ''}${state.ai ? 'Der Coach schickt deine Nachrichten und Spieldaten an OpenAI. ' : ''}${state.ai && state.digest.on ? 'Dazu kommen Tagebucheinträge, die nicht gesperrt sind. ' : ''}Beim Handywechsel nimmst du die Sicherung mit.</p>
 <div class="stack">${embedded ? '' : '<button data-act="export">Sicherung speichern</button>'}<button data-act="import">Sicherung laden</button><button data-act="reset">Alles löschen</button></div><input id="file" type="file" accept="application/json,.json" hidden>`,
 };
 function openPanel(name) {
-  sheet(`<div class="panel" tabindex="-1" autofocus>${PANELS[name](Date.now())}${['profile', 'health', 'prize'].includes(name) || (name === 'coach' && !state.ai) ? '' : done}</div>`);
+  sheet(`<div class="panel" tabindex="-1" autofocus>${PANELS[name](Date.now())}${['profile', 'health', 'prize', 'diary', 'digest'].includes(name) || (name === 'coach' && !state.ai) ? '' : done}</div>`);
   panel = name;
+  if (name === 'diary' && seg.diary === 'story' && !digesting) markSeen();
   if ($('chat')) $('chat').scrollTop = $('chat').scrollHeight;
 }
 const refreshPanel = () => { if (panel && $('sheet').open) openPanel(panel); };
@@ -481,7 +536,7 @@ function entryTitle(e) {
   return `Hieper ${e.won ? 'besiegt' : 'nicht besiegt'}, ${Number(e.before)} auf ${Number(e.after)}${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
 }
 
-const MENU = [['coach', 'Dein Coach', 'Chat und Wochenrückblick mit KI'], ['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', `Alle ${CHALLENGES.length} zum Zuschauen`], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
+const MENU = [['diary', 'Tagebuch', 'Schreiben und zusammenfassen lassen'], ['coach', 'Dein Coach', 'Chat und Wochenrückblick mit KI'], ['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', `Alle ${CHALLENGES.length} zum Zuschauen`], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
   ['profile', 'Dein Profil', 'Name, Zigaretten, Rauchstopp'], ['health', 'Gesundheit', 'Gelenke, Diabetes, Gewicht'], ['data', 'Deine Daten', 'Sichern, laden, löschen']];
 const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-fit="menu">${MENU.filter(([k]) => !supporter() || ['moves', 'looks', 'health', 'data'].includes(k)).map(([k, n, text]) => `<button data-act="open" data-v="${k}"><span><b>${n}</b><small>${text}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div></div>`;
 
@@ -497,9 +552,49 @@ const lvNow = () => C.level(C.points(state, Date.now()).earned).n;
 function nextChallenge() {
   stopRound();
   const recent = [...state.events.slice(-30).flatMap((e) => e.challenges || []), ...fight.used].slice(-8);
-  const c = pick({ place: fight.place, gentle: state.settings.gentle, calm: fight.calm, recent });
+  const c = pick({ place: fight.place, gentle: state.settings.gentle, calm: fight.calm || fight.mild, areas: K.NEEDS[fight.need], recent });
   Object.assign(fight, { step: 'ready', c, goal: target(c, fight.now, lvNow()), done: 0 });
   fight.used.push(c.id);
+}
+// Bei Stärke 5 kommt zuerst das Gespräch, danach die passende Übung.
+function proceed() {
+  const f = fight;
+  if (f.train || f.now < 5 || f.talk) return nextChallenge();
+  stopRound(); f.step = 'talk';
+  f.talk = [{ text: 'Fünf ist heftig, gut dass du hier bist. Was ist gerade am schwersten?' }];
+}
+function talkView(f) {
+  const said = f.talk.some((m) => m.me), end = f.talk.at(-1);
+  return `<div class="row"><h1>Erzähl mal kurz.</h1><div class="peek">${monster('angry', 1)}</div></div><div class="chat" id="talk" role="log" aria-label="Gespräch">${f.talk.map((m) => `<p class="${m.me ? 'me' : 'bot'}">${esc(m.text)}</p>`).join('')}${ACTIONS[end.action] ?? ''}${f.asking ? '<p class="bot wait" aria-label="Coach schreibt"><i></i><i></i><i></i></p>' : ''}</div>
+${said ? '' : `<div class="chips duo">${K.TALK.map(([k, n]) => `<button data-act="talk" data-v="${k}">${n}</button>`).join('')}</div>`}
+${state.ai ? `<form class="write" data-form="talk"><input id="talk-in" name="text" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Oder schreib es auf" aria-label="Nachricht an den Coach"><button class="go" ${f.asking ? 'disabled' : ''}>Senden</button></form>` : ''}
+<button class="${said ? 'big' : 'quiet'}" data-act="talked">${said ? 'Los, wir machen was' : 'Lieber gleich eine Übung'}</button>`;
+}
+function redrawTalk() {
+  const text = $('talk-in')?.value ?? '', had = document.activeElement?.id === 'talk-in';
+  drawFight();
+  $('talk').scrollTop = $('talk').scrollHeight;
+  if ($('talk-in')) { $('talk-in').value = text; if (had) $('talk-in').focus(); }
+}
+async function answer(text, own) {
+  const f = fight, { ai } = state;
+  text = text.trim();
+  if (!text || f.asking) return;
+  const local = K.guard(text, state.settings.diabetes);
+  f.talk.push({ me: true, text, local: !!local });
+  if (local) { f.talk.push({ ...local, local: true }); return redrawTalk(); }
+  const [, , built, need, trigger] = own ?? K.TALK.at(-1);
+  if (trigger && !f.trigger) f.trigger = trigger;
+  f.need = need;
+  let r = { text: built };
+  if (ai) {
+    f.asking = true; redrawTalk();
+    try { r = await K.ask('talk', ai.code, { data: { ...K.collect(state, Date.now()), now: 5, trigger: f.trigger }, messages: f.talk.filter((m) => !m.local).map(({ me, text: t }) => ({ me: !!me, text: t })) }); f.need = r.need; }
+    catch (e) { console.warn('Coach antwortet nicht', e.message); }
+    f.asking = false;
+  }
+  f.talk.push(r);
+  if (fight === f && f.step === 'talk') redrawTalk();
 }
 const chips = (act, map, on) => `<div class="chips">${map.map(([k, n]) => `<button data-act="${act}" data-v="${esc(k)}" aria-pressed="${k === on}">${esc(n)}</button>`).join('')}</div>`;
 // Die Figur macht die Übung vor, darunter steht die Ansage zur Bewegung.
@@ -515,6 +610,7 @@ function drawFight() {
   const top = `<div class="top"><span>${!['ready', 'go'].includes(f.step) ? '' : f.train ? 'Angriff auf den Boss' : `Runde ${f.rounds + 1}`}</span>${['end', 'hit'].includes(f.step) ? '' : '<button class="quiet" data-act="abort">Abbrechen</button>'}</div>`;
   const smoke = '<button class="link" data-act="smoke" style="color:inherit">Ich habe doch geraucht</button>';
   const view = {
+    talk: () => talkView(f),
     start: () => `<h1>Wie stark ist er?</h1><div class="stage slim">${monster('angry', 1)}</div><div>Wo bist du?${chips('place', Object.entries(PLACES), f.place)}</div><div>Was war los? <small>(freiwillig)</small>${chips('trigger', C.TRIGGERS.map((t) => [t, t]), f.trigger)}</div>${scale('strength')}`,
     sugar: () => `<h1>Erst kurz auf den Sensor schauen.</h1><p>Zittern, Schwitzen und Unruhe können auch eine Unterzuckerung sein.</p><div class="stage">${monster('angry', 1)}</div>
 <button class="quiet" data-act="sugar" data-v="low">Unter ${state.settings.sugarLow}, oder der Pfeil zeigt nach unten</button><button class="big" data-act="sugar" data-v="ok">${state.settings.sugarLow} bis ${state.settings.sugarHigh} und stabil</button><button class="quiet" data-act="sugar" data-v="high">Über ${state.settings.sugarHigh}</button><button class="quiet" data-act="sugar" data-v="unknown">Kein Wert da</button>`,
@@ -522,7 +618,7 @@ function drawFight() {
     low: () => `<h1>Erst der Zucker, dann der Hieper.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Jetzt kein Sport. Behandle den Wert so, wie du es mit deinem Diabetesteam besprochen hast, und miss danach nochmal.</p><p>Wirst du verwirrt oder benommen, hol sofort jemanden dazu. Notruf 112.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="sugar" data-v="ok">Neuer Wert ist in Ordnung</button><button class="quiet" data-act="calm">Ohne Sport weiter</button>`,
     high: () => `<h1>Jetzt lieber kein Sport.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Trägst du eine Pumpe, schau auch nach Pumpe und Katheter. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
     unknown: () => `<h1>Ohne Wert kein Sport.</h1><p>Fühlst du dich zittrig oder schwitzt du, miss am Finger nach. Bis dahin geht es ruhig weiter.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
-    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${c.how}</p>${coach(c, monster('angry', hp(), true))}<button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
+    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${f.mild && c.id !== 'water' ? 'Der ist noch klein, da reicht Durchatmen. Am besten am offenen Fenster. ' : ''}${c.how}</p>${coach(c, monster('angry', hp(), true))}<button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
     go: () => `<h2>${c.name}</h2>${coach(c, monster('angry', hp(), true))}<div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
 ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederholung</button>${c.motion && !embedded ? `<button class="quiet" data-act="motion" ${f.motion ? 'disabled' : ''}>${f.motion ? 'Handy zählt mit' : 'Handy mitzählen lassen'}</button>` : ''}` : ''}
 <button class="quiet" data-act="finish">Übung fertig</button>`,
@@ -541,7 +637,7 @@ ${left ? '<button class="big" data-act="again">Nochmal</button><button class="qu
   boss?.stop(); boss = null;
   const svg = $('fight').querySelector('.monster');
   // Beim Zuckercheck bleibt er ruhig, da zählt nur der Wert.
-  if (svg && !['sugar', 'sugarok', 'low', 'high', 'unknown'].includes(f.step)) boss = live(svg, { touch: !['ready', 'go'].includes(f.step), idle: f.step !== 'go', entrance: f.step === 'end' ? 'poof' : '', buzz });
+  if (svg && !['talk', 'sugar', 'sugarok', 'low', 'high', 'unknown'].includes(f.step)) boss = live(svg, { touch: !['ready', 'go'].includes(f.step), idle: f.step !== 'go', entrance: f.step === 'end' ? 'poof' : '', buzz });
 }
 let boss = null; // der lebendige Hieper im Kampf
 const hp = () => {
@@ -667,12 +763,25 @@ const act = {
   look(v) { state.settings.look = v; save(); buzz(20); render(); openPanel('looks'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
   seg(v) { seg[tab] = v; render(); },
   area(v) { seg.moves = v; pages.delete('moves'); openPanel('moves'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
-  open: openPanel,
+  open(v) { if (v === 'diary') { editing = null; shownDigest = 0; seg.diary = unread() && state.ai && state.digest.on ? 'story' : 'write'; } openPanel(v); },
+  diarytab(v) { seg.diary = v; shownDigest = 0; openPanel('diary'); $('sheet').querySelector(`[data-act=diarytab][data-v=${v}]`).focus(); },
+  editdiary(v) { editing = C.dayKey(state.diary.find((e) => e.id === v).t) === C.dayKey(Date.now()) ? null : v; seg.diary = 'write'; openPanel('diary'); },
+  deldiary: (v) => confirmSheet('Eintrag löschen?', 'Er ist dann endgültig weg.', 'deldiaryyes', 'Löschen', v),
+  deldiaryyes(v) { state.diary = state.diary.filter((e) => e.id !== v); save(); editing = null; seg.diary = 'list'; openPanel('diary'); },
+  digestday(v) {
+    const d = state.digest, n = Number(v), next = d.days.includes(n) ? d.days.filter((x) => x !== n) : [...d.days, n];
+    if (!next.length) return toast('Ein Tag muss übrig bleiben.');
+    d.days = next; save(); openPanel(panel); $('sheet').querySelector(`[data-act=digestday][data-v="${v}"]`).focus();
+  },
+  digeston() { state.digest.on = true; digestTry = 0; save(); openPanel('diary'); makeDigest(); },
+  digestoff() { state.digest.on = false; save(); openPanel('diary'); toast('Hieper liest nicht mehr mit.'); },
+  digestnow: () => makeDigest(true),
+  digestpage(v) { shownDigest = Math.max(0, Math.min(state.digest.list.length - 1, shownDigest + Number(v))); openPanel('diary'); },
   coachtab(v) { seg.coach = v; openPanel('coach'); $('sheet').querySelector(`[data-act=coachtab][data-v=${v}]`).focus(); },
   chatsay: (v) => talk(v),
   chatfight() { $('sheet').close(); openFight(); },
   review() { reviewed = 0; review(); redrawCoach(); },
-  kioff() { state.ai = null; chat = []; waiting = false; seg.coach = 'chat'; fetching = reviewed = 0; save(); $('sheet').close(); render(); toast('Der Coach ist aus.'); },
+  kioff() { state.ai = null; state.digest.on = false; chat = []; waiting = false; seg.coach = 'chat'; fetching = reviewed = 0; save(); $('sheet').close(); render(); toast('Der Coach ist aus.'); },
   page(v, b) { const box = b.closest('#sheet') ?? $('view'), key = box.querySelector('[data-fit]').dataset.fit; pages.set(key, (pages.get(key) ?? 0) + Number(v)); fit(box); },
   step(v, b) {
     const f = b.closest('form'), fields = f.querySelectorAll('fieldset')[f.dataset.step - 1];
@@ -684,8 +793,10 @@ const act = {
   place(v) { fight.place = v; state.settings.place = v; save(); drawFight(); },
   trigger(v) { fight.trigger = fight.trigger === v ? '' : v; drawFight(); },
   strength(v) { fight.before = fight.now = Number(v); act.again(); },
-  sugar(v) { fight.calm = v !== 'ok'; if (v === 'ok') nextChallenge(); else fight.step = v; drawFight(); },
-  calm() { nextChallenge(); drawFight(); },
+  sugar(v) { fight.calm = v !== 'ok'; if (v === 'ok') proceed(); else fight.step = v; drawFight(); },
+  calm() { proceed(); drawFight(); },
+  talk(v) { const t = K.TALK.find(([k]) => k === v); answer(t[1], t); },
+  talked() { nextChallenge(); drawFight(); },
   demo: (id) => showDemo(id),
   swap() { nextChallenge(); drawFight(); },
   go, rep,
@@ -701,7 +812,9 @@ const act = {
   check(v) { fight.now = Number(v); if (fight.now >= 3 && fight.rounds < 3) { fight.step = 'more'; drawFight(); } else win(); },
   // Vor jeder Runde: Mit frischem Sensorwert entscheidet die App, sonst fragt sie nach.
   again() {
-    if (!state.settings.diabetes) nextChallenge();
+    fight.mild = !fight.train && fight.now === 1; // Durchatmen geht ohne Zuckercheck, es ist kein Sport
+    if (fight.mild) nextChallenge();
+    else if (!state.settings.diabetes) proceed();
     else {
       const gate = C.sugarGate(sugar, state.settings, Date.now());
       fight.auto = gate !== 'unknown';
@@ -787,7 +900,7 @@ const act = {
   reset: () => confirmSheet('Wirklich alles löschen?', 'Punkte, Verlauf und Belohnungen sind dann weg. Das lässt sich nicht rückgängig machen.', 'resetyes', 'Alles löschen'),
   resetyes() {
     if (state.team) T.ask('leave', { token: state.team.token }).catch((e) => console.warn('Team nicht verlassen', e));
-    state = C.newState(); chat = []; save(); $('sheet').close(); tab = 'heute'; joining = null; render();
+    localStorage.removeItem(DRAFT); state = C.newState(); chat = []; save(); $('sheet').close(); tab = 'heute'; joining = null; render();
   },
 };
 
@@ -838,6 +951,18 @@ const forms = {
       state.ai = { code, lines: null, week: null }; save(); chat = []; render(); openPanel('coach'); freshLines();
     });
   },
+  talk(d, form) { form.reset(); answer(d.text); },
+  diary(d, form) {
+    const now = Date.now(), id = form.dataset.id, e = D.write(state, { id, text: d.text, mood: d.mood, own: 'own' in d }, now, C.newId);
+    if (!e) return toast('Schreib erst ein paar Worte.');
+    localStorage.removeItem(DRAFT); editing = null; save();
+    if (!id && !S.streak(state, now).today) add({ type: 'checkin' });
+    render();
+    const own = K.guard(e.text, false);
+    if (own?.action === 'crisis') return sheet(`<h2>Das klingt schwer</h2><p>${own.text}</p>${ACTIONS.crisis}<button data-act="shut">Schließen</button>`);
+    if (id) { seg.diary = 'list'; openPanel('diary'); } else $('sheet').close();
+    toast('Eingetragen.'); makeDigest();
+  },
   chat(d, form) { form.reset(); talk(d.text); },
   prize(d, form) { busy(form, async () => { takeTeam(await T.ask('prize', { token: state.team.token, text: d.text })); $('sheet').close(); render(); }); },
   smoke(d) {
@@ -870,6 +995,12 @@ addEventListener('click', (e) => {
   if (b && !b.disabled) act[b.dataset.act](b.dataset.v, b);
 });
 gummi(buzz);
+addEventListener('input', (e) => {
+  const f = e.target.closest('[data-form=diary]');
+  if (!f || f.dataset.id) return;
+  const d = Object.fromEntries(new FormData(f));
+  try { localStorage.setItem(DRAFT, JSON.stringify({ day: C.dayKey(Date.now()), text: d.text, mood: Number(d.mood) || 0, own: 'own' in d })); } catch { /* Speicher voll, dann eben ohne Entwurf */ }
+});
 addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
@@ -891,7 +1022,7 @@ let resized;
 addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { fit($('view')); if ($('sheet').open) fit($('sheet')); }, 80); });
 document.fonts?.ready.then(() => fit($('view')));
 addEventListener('storage', (e) => { if (e.key === KEY && !fight) { state = load(); render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !fight && !$('sheet').open && tab === 'heute') render(); if (!document.hidden) { syncTeam(); freshLines(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !fight && !$('sheet').open && tab === 'heute') render(); if (!document.hidden) { syncTeam(); freshLines(); makeDigest(); } });
 
 // Einladung geöffnet: Neue starten als Mitspieler, alle anderen landen beim Beitreten
 const invite = T.codeFrom(location.hash);
@@ -903,6 +1034,7 @@ render();
 if (invite && state.settings.onboarded && !state.team) teamForm('join');
 syncTeam();
 freshLines();
+makeDigest();
 setInterval(() => { if (tab === 'team' && !document.hidden && !fight) syncTeam(); }, 30000);
 setInterval(tick, 10000);
 if (native) {

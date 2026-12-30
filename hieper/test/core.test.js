@@ -84,6 +84,8 @@ test('Diabetes: im ruhigen Modus nie eine anstrengende Übung', () => {
   for (const place of Object.keys(PLACES)) for (let i = 0; i < 1; i += 0.1) {
     assert.ok(['breath', 'water', 'square', 'sigh'].includes(pick({ place, gentle: false, calm: true, random: () => i }).id));
     assert.notEqual(pick({ place, gentle: true, random: () => i }).id, 'water');
+    for (const areas of [['arms'], ['heart', 'legs'], ['rest']]) assert.ok(areas.includes(pick({ place, gentle: true, areas, random: () => i }).area) || place === 'quiet');
+    assert.equal(pick({ place, gentle: false, calm: true, areas: ['heart'], random: () => i }).area, 'rest');
   }
 });
 

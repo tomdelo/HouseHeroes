@@ -22,7 +22,7 @@ meta[name=theme-color]{color:var(--field)}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,p{margin:0}h1{font-size:32px;line-height:1.05;font-weight:800}h2{font-size:21px;line-height:1.2;font-weight:700}h3{font-size:16px;font-weight:600}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;cursor:pointer;min-height:44px;border-radius:14px;padding:10px 16px;background:var(--card);font-weight:600;touch-action:manipulation}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--won);outline-offset:2px}
@@ -143,7 +143,7 @@ svg.shield{width:26px;height:26px;fill:var(--won)}svg.shield.empty{fill:none;str
 /* Formulare */
 form{display:grid;gap:16px}
 label{display:grid;gap:6px;font-weight:600}label small{font-weight:400}
-input,select{width:100%;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);font-size:16px}
+input,select,textarea{width:100%;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);font-size:16px}
 .check{grid-template-columns:auto 1fr;align-items:center;gap:12px}.check input{width:24px;min-height:24px;height:24px;accent-color:var(--won)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
 .limits{display:none}form:has(#f-diabetes:checked) .limits{display:grid}
@@ -196,7 +196,16 @@ a{color:inherit}
 @keyframes wait{from{opacity:.25}to{opacity:1}}@media(prefers-reduced-motion:reduce){.wait i{animation:none}}
 .chat .call{padding:10px 16px;border-radius:14px;background:var(--field);color:var(--on-field);font-weight:700}
 .starters{display:flex;flex-wrap:wrap;gap:8px}.starters button{padding:8px 14px;font-weight:500}
-.write{display:grid;grid-template-columns:1fr auto;gap:8px}.review{display:grid;gap:6px}@media(max-height:680px){.review{gap:2px;font-size:15px;line-height:1.35}#sheet .review p{margin-bottom:3px}}.review p{margin:0 0 8px}
+.write{display:grid;grid-template-columns:1fr auto;gap:8px}.review{display:grid;gap:6px}@media(max-height:680px){#sheet .story{gap:5px;font-size:15px;line-height:1.33}.review{gap:2px;font-size:15px;line-height:1.35}#sheet .review p{margin-bottom:3px}}.review p{margin:0 0 8px}
+.hero .book{position:absolute;z-index:2;left:0;bottom:0;display:flex;align-items:center;gap:7px;background:var(--dark);color:#fff;border-radius:99px;min-height:44px;padding:6px 14px 6px 11px;font-size:15px;font-weight:600}
+.book svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.book .dot{position:absolute;top:1px;right:3px;width:13px;height:13px;border-radius:50%;background:var(--act);border:2px solid var(--dark)}
+.moods{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.moods label{display:grid;justify-items:center;gap:0;font-size:13px;font-weight:600;border-radius:14px;padding:2px 0 6px;cursor:pointer;position:relative}
+.moods input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.duo{display:grid;grid-template-columns:1fr 1fr}.moods img{transform:scale(1.25) translateY(-4%)}.moods img,.face{width:58px;height:58px;object-fit:contain;flex:none}.moods label:has(:checked){background:var(--act);color:var(--on-act)}.moods label:has(:focus-visible){outline:3px solid var(--won)}
+textarea{resize:none;height:min(26vh,210px);line-height:1.45}
+.pagesof li{padding:0;background:none}.pagesof button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;width:100%;text-align:left;padding:6px 14px 6px 8px;border-radius:16px}.pagesof span{display:grid;min-width:0;line-height:1.35}.pagesof small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}.face{width:48px;height:48px;transform:scale(1.15)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:6px}.days button{padding:0;min-height:44px;font-size:15px}.days [aria-pressed=true]{background:var(--field);color:var(--on-field)}
+.peek{position:relative;flex:none;width:84px;height:88px}.peek .monster{position:absolute;inset:0;width:100%;height:100%}.story{display:grid;gap:8px}.story p,.story h3{margin:0}.panel>.link{justify-self:center;min-height:36px;padding:4px}
+.ring .chat{flex:1 1 0;height:auto;min-height:110px}.ring .chat .bot{background:#fff;color:#2b1230}.ring .chat .me{background:var(--dark);color:#fff}.ring .write input{background:#fff;color:#2b1230;border-color:#0000}.ring .write .go{background:var(--dark);color:#fff}.ring .row h1{margin:0}
 /* Kleine Bildschirme, muss nach allen Grundregeln stehen */
 .team{gap:12px}.team .stage{flex:1 1 0;min-height:110px;padding:0;background:none}.team .stage .monster{position:absolute;inset:0;width:100%;height:100%}
 .boss .smoke{filter:hue-rotate(var(--hue,0deg)) saturate(1.5)}
@@ -206,7 +215,7 @@ a{color:inherit}
 .team .link{width:auto;margin:0;padding:8px 0}
 .code{font-weight:800;letter-spacing:.12em;text-transform:uppercase}p.code{font-size:34px;text-align:center;margin:0}
 @media(max-height:720px){.page{gap:10px;padding-top:14px}.page h1{font-size:24px}.tile{min-height:68px;padding:9px 12px}.tiles{gap:8px;padding:8px 12px}.tile .meter,.dots{margin-top:5px}
-.big{min-height:58px}.clock{margin-top:4px}.clock b{font-size:44px}.hero{padding-top:max(10px,env(safe-area-inset-top))}#sheet{padding:18px 16px}.panel{gap:10px}form,fieldset{gap:12px}input,select{min-height:44px}.moves button{padding:6px 10px}
+.big{min-height:58px}.clock{margin-top:4px}.clock b{font-size:44px}.hero{padding-top:max(10px,env(safe-area-inset-top))}#sheet{padding:18px 16px}.panel{gap:10px}form,fieldset{gap:12px}input,select{min-height:44px}textarea{height:18vh}.moods img{width:48px;height:48px}.peek{width:64px;height:67px}.moves button{padding:6px 10px}
 #sheet{max-height:96%}#sheet form,.page .bars{gap:8px}.panel{line-height:1.4}.page .note{padding:12px}.page .bars{line-height:1.3}.ring{gap:10px}.ring h1{font-size:26px}.ring .scale button{min-height:56px}.tap{min-height:80px}.count{font-size:72px}.welcome .monster{height:130px}}
 
 .looks{display:grid;grid-template-columns:1fr 1fr;gap:10px}

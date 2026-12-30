@@ -64,8 +64,10 @@ export function pool({ place, gentle, calm = false }) {
 }
 
 // Meidet die zuletzt gemachten Übungen, solange es Alternativen gibt.
-export function pick({ place, gentle, calm = false, recent = [], random = Math.random }) {
-  const all = pool({ place, gentle, calm });
+// areas: Bereiche, die gerade am besten passen. Bei calm zählt nur die Ruhe.
+export function pick({ place, gentle, calm = false, areas = null, recent = [], random = Math.random }) {
+  const open = pool({ place, gentle, calm }), fit = calm || !areas ? [] : open.filter((c) => areas.includes(c.area));
+  const all = fit.length ? fit : open;
   const fresh = all.filter((c) => !recent.includes(c.id));
   const from = fresh.length ? fresh : all.filter((c) => c.id !== recent[recent.length - 1]);
   const list = from.length ? from : all;

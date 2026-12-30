@@ -33,6 +33,17 @@ export function guard(text, diabetes) {
   return null;
 }
 
+/** Stärke 5: erst herausfinden, was los ist. Die Antworten hier gelten ohne KI, need lenkt die Auswahl der Übung. */
+export const TALK = [
+  ['stress', 'Der Stress', 'Dann muss Druck raus. Einmal kurz alles geben, danach ist im Kopf wieder mehr Platz.', 'power', 'Stress'],
+  ['body', 'Unruhe im Körper', 'Das ist oft der Entzug, und der lässt meist nach ein paar Minuten nach. Wir bringen dich jetzt Atemzug für Atemzug runter.', 'calm'],
+  ['hands', 'Leere Hände', 'Dann geben wir den Händen was zu tun. Nimm dir danach einen Stift oder ein Glas Wasser.', 'hands'],
+  ['people', 'Alle rauchen hier', 'Geh erst mal ein paar Meter weg, nur für fünf Minuten. Du musst niemandem etwas erklären.', 'distract', 'Gesellschaft'],
+  ['mood', 'Traurig oder wütend', 'Das darf da sein. Die Zigarette macht es nicht weg, sie schiebt es nur auf. Ruf gern jemanden an, der dir guttut.', 'calm'],
+  ['unsure', 'Weiß ich nicht', 'Musst du auch nicht. Wir bringen einfach die nächsten fünf Minuten zusammen rum.', 'distract'],
+];
+export const NEEDS = { power: ['heart', 'legs'], calm: ['rest'], hands: ['arms'], distract: null };
+
 export const prettyCode = (x) => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const TEXT = {
   code: 'Der Code stimmt nicht. Schau nochmal genau hin.', off: 'Der Coach ist noch nicht fertig eingerichtet.', key: 'Der Schlüssel für OpenAI stimmt nicht.',

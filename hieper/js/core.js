@@ -14,6 +14,8 @@ export function newState() {
       gentle: false, hideWeight: false, diabetes: false, sugarLow: 100, sugarHigh: 250, place: 'home', look: 'koralle', cheered: '', role: 'quit', onboarded: false,
     },
     events: [],
+    diary: [], // { id, t, text, mood, own }, siehe diary.js
+    digest: { on: false, days: [0], list: [] }, // Zusammenfassungen, days: 0 = Sonntag
     ai: null, // { code, lines, week } oder null, siehe ki.js
     team: null, // { token, code, joined, data } oder null, siehe team.js
     rewards: [
@@ -96,7 +98,7 @@ export function normalize(raw) {
     .filter((r) => r && r.title && r.cost > 0)
     .map((r) => ({ id: String(r.id), title: String(r.title).slice(0, 60), cost: Math.round(Number(r.cost)) }));
   const t = raw.team, team = t && typeof t.token === 'string' && typeof t.code === 'string' ? { token: t.token, code: t.code, joined: num(t.joined), data: t.data && Array.isArray(t.data.members) ? t.data : null } : null;
-  return { v: 1, settings: s, events, rewards, team, ai: raw.ai && typeof raw.ai === 'object' ? raw.ai : null }; // ai prüft ki.js
+  return { v: 1, settings: s, events, rewards, team, diary: raw.diary, digest: raw.digest, ai: raw.ai && typeof raw.ai === 'object' ? raw.ai : null }; // Rest prüfen ki.js und diary.js
 }
 
 let counter = 0;

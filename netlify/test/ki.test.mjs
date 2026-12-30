@@ -67,3 +67,17 @@ test('Sprüche und Rückblick haben immer alle Felder in passender Länge', asyn
   const w = await x.run({ op: 'week' }); assert.ok(['good', 'pattern', 'tip'].every((k) => w[k] && w[k].length <= 220));
   assert.equal(tidy('**Ja** – gut', 50), 'Ja, gut'); assert.ok(facts(null).includes('keine Angabe'));
 });
+
+test('Tagebuch: Einträge kommen mit Wochentag und Stimmung an, Unsinn nicht', async () => {
+  const x = setup(says({ title: 'Woche — gut', text: 'Du warst spazieren.', line: 'Ich werde kleiner.' }));
+  const r = await x.run({ op: 'diary', entries: [{ day: 1, mood: 4, text: 'Spaziergang' }, { day: 9, text: 'x' }, { day: 2, mood: 99, text: 'Arbeit', name: 'Mia' }, null] });
+  assert.equal(r.title, 'Woche, gut'); assert.equal(x.sent[0].body.input[0].content, 'Montag, Stimmung gut:\nSpaziergang\n\nDienstag:\nArbeit');
+  await fails(x.run({ op: 'diary', entries: [] }), 'text'); await fails(x.run({ op: 'diary' }), 'text'); assert.equal(x.sent.length, 1);
+});
+
+test('Gespräch bei Stärke 5 kennt Stärke und Auslöser, aber keine fremden Werte', async () => {
+  const x = setup(says({ text: 'Was genau stresst dich?', need: 'power', action: 'none' }));
+  assert.equal((await x.run({ op: 'talk', messages: [{ text: 'Was ist los?' }, { me: true, text: 'Stress' }], data: { now: 5, trigger: 'Stress' } })).need, 'power');
+  assert.ok(x.sent[0].body.instructions.includes('Stärke 5 von 5, Auslöser Stress'));
+  assert.equal(facts({ now: 5, trigger: 'Böse' }).includes('Böse'), false);
+});

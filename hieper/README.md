@@ -47,7 +47,9 @@ Coach, tägliche Sprüche und Wochenrückblick kommen von OpenAI, immer über `/
 Seite (`../netlify/lib/ki.mjs`). Bei Netlify stehen dafür `HIEPER_OPENAI_KEY` (Schlüssel) und
 `HIEPER_KI_CODE` (Zugangscode, mindestens acht Buchstaben oder Ziffern), freiwillig `HIEPER_OPENAI_MODEL`.
 Beides nie ins Repository schreiben. Mit gehen nur eigene Nachrichten und Spieldaten, Zucker und
-Notlagen beantwortet die App selbst. Mehr als 150 Anfragen am Tag lässt der Server nicht zu.
+Notlagen beantwortet die App selbst. Das Tagebuch
+(`js/diary.js`) bleibt auf dem Gerät. Erst mit eigener Erlaubnis fasst Hieper es an gewählten Tagen ab 18 Uhr
+zusammen, gesperrte Einträge gehen nie mit. Mehr als 150 Anfragen am Tag lässt der Server nicht zu.
 
 ## Diabetes-Modus
 
