@@ -21,6 +21,7 @@ test('Nur Spieldaten verlassen das Gerät', () => {
 test('Notlagen und Zucker beantwortet die App selbst', () => {
   assert.equal(guard('Ich will nicht mehr leben', false).action, 'crisis');
   for (const t of ['mein Zucker ist bei 60', 'Ich zittere so', 'wie viel Insulin?', 'bin ganz benommen', '55 mg/dl']) assert.match(guard(t, true).text, /Sensor/, t);
+  for (const t of ['Mir ist komisch, ich brauche was Süßes', 'mir ist ganz schwach', 'Ich fühl mich schlapp', 'hab voll Herzrasen']) { assert.match(guard(t, true).text, /Sensor/, t); assert.equal(guard(t, false), null, t); }
   assert.match(guard('mir ist schwindelig', false).text, /Arztpraxis/);
   for (const t of ['Ich will jetzt rauchen', 'Der Tag war stressig', 'Wir waren Pizza essen', 'Wasser spritzen macht Spaß']) assert.equal(guard(t, true), null, t);
 });

@@ -29,7 +29,7 @@ export function facts(d) {
   if (!d || typeof d !== 'object') d = {};
   const list = (pairs) => pairs.map(([n, x]) => `${n} ${x} Mal`).join(', ') || 'keine Angabe';
   return [
-    `Uhrzeit: ${int(d.hour, 23)} Uhr`, `Dranbleib-Serie: ${int(d.streak, 9999)} Tage`, `Level im Spiel: ${int(d.level, 99)}`,
+    `Uhrzeit: ${int(d.hour, 23)} Uhr`, `Dranbleib-Serie: ${int(d.streak, 9999)} Tage (so viele Tage in Folge die App benutzt, NICHT rauchfreie Tage)`, `Level im Spiel: ${int(d.level, 99)}`,
     `Hieper in den letzten sieben Tagen: ${int(d.total, 999)}, davon besiegt ${int(d.won, 999)}, heute besiegt ${int(d.today, 99)}`,
     `Stärke im Schnitt vorher ${int(d.before, 5)} von 5, nachher ${int(d.after, 5)} von 5`,
     `Auslöser: ${list(counts(d.triggers, TRIGGERS))}`, `Tageszeit: ${list(counts(d.times, ['morgens', 'mittags', 'nachmittags', 'abends', 'nachts']))}`,
@@ -39,7 +39,7 @@ export function facts(d) {
 
 const BASE = `Du schreibst Texte für "Hieper", eine App für Menschen, die mit dem Rauchen aufhören. Ein "Hieper" ist das starke Verlangen nach einer Zigarette, in der App ist er eine kleine freche Rauchwolke. Gegen einen Hieper macht man eine kurze Übung.
 Schreib Deutsch, duze, warm und locker, kurze Sätze, keine Emojis, kein Markdown, niemals Gedankenstriche. Kein Zeigefinger, keine Schuldgefühle, keine Schockbilder. Ein Ausrutscher ist kein Scheitern.
-Gib keine medizinischen Ratschläge: nichts zu Blutzucker, Insulin, Dosierungen, Medikamenten, Diäten oder Gewicht, und empfiehl nichts Bestimmtes zu essen oder Süßes zu trinken. Verweise dafür auf Arztpraxis oder Apotheke. Rate nie zu Zigaretten, E-Zigaretten oder Alkohol. Erfinde keine Zahlen und keine Ereignisse.`;
+Gib keine medizinischen Ratschläge: nichts zu Blutzucker, Insulin, Dosierungen, Medikamenten, Diäten oder Gewicht, und empfiehl nichts Bestimmtes zu essen oder Süßes zu trinken. Verweise dafür auf Arztpraxis oder Apotheke. Rate nie zu Zigaretten, E-Zigaretten oder Alkohol. Erfinde keine Zahlen und keine Ereignisse. Du weißt nicht, seit wann oder ob die Person rauchfrei ist, behaupte also nie eine rauchfreie Zeit.`;
 
 const str = { type: 'string' };
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });

@@ -25,9 +25,11 @@ export function collect(state, now) {
 // Bei diesen Themen antwortet die App selbst, sofort und auch ohne Netz. Der Text geht dann nicht ins Internet.
 const CRISIS = /umbring|suizid|selbstmord|nicht mehr leben|will sterben|sterben will|leben nehmen|etwas antun|was antun|\britzen\b|geritzt|selbst verletz/i;
 const HEALTH = /zucker|insulin|libre|sensor|katheter|pumpe|keton|mg ?\/ ?dl|\bhypo|bolus|basal|zittr|zitter|schwindel|schwindlig|schwindelig|benommen|kaltschwei|diabet/i;
+// Kann bei Diabetes eine Unterzuckerung sein. Ohne Diabetes darf der Coach darauf antworten.
+const LOW = /süß|suess|traubenzucker|heißhunger|komisch|schwummrig|schummrig|wackelig|wacklig|\bflau|kreislauf|umkipp|ohnmacht|schwitz|herzras|herzklopf|verschwommen|verwirrt|kribbel|mir ist (so |ganz |total |echt )?(schwach|schlecht|übel)|(fühle?|fühl) mich (so |ganz |total |echt )?(schwach|schlapp|schlecht|unwohl)/i;
 export function guard(text, diabetes) {
   if (CRISIS.test(text)) return { text: 'Das klingt richtig schwer, und du musst da nicht allein durch. Bitte ruf jetzt jemanden an: Telefonseelsorge 0800 1110111, kostenlos und rund um die Uhr. Bist du in Gefahr, ruf die 112.', action: 'crisis' };
-  if (HEALTH.test(text)) return { text: diabetes ? 'Da geht dein Zucker vor. Schau jetzt auf den Sensor oder miss am Finger nach und mach es so, wie du es mit deinem Diabetesteam besprochen hast. Wirst du benommen oder verwirrt, hol sofort jemanden dazu oder ruf die 112.' : 'Bei Körper und Gesundheit kann ich dir nicht helfen, das gehört in die Arztpraxis. Fühlst du dich jetzt richtig schlecht, hol jemanden dazu. Im Notfall 112.', action: 'none' };
+  if (HEALTH.test(text) || (diabetes && LOW.test(text))) return { text: diabetes ? 'Da geht dein Zucker vor. Schau jetzt auf den Sensor oder miss am Finger nach und mach es so, wie du es mit deinem Diabetesteam besprochen hast. Wirst du benommen oder verwirrt, hol sofort jemanden dazu oder ruf die 112.' : 'Bei Körper und Gesundheit kann ich dir nicht helfen, das gehört in die Arztpraxis. Fühlst du dich jetzt richtig schlecht, hol jemanden dazu. Im Notfall 112.', action: 'none' };
   return null;
 }
 
