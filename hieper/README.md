@@ -51,6 +51,13 @@ Notlagen beantwortet die App selbst. Das Tagebuch
 (`js/diary.js`) bleibt auf dem Gerät. Erst mit eigener Erlaubnis fasst Hieper es an gewählten Tagen ab 18 Uhr
 zusammen, gesperrte Einträge gehen nie mit. Mehr als 150 Anfragen am Tag lässt der Server nicht zu.
 
+## Spiele
+
+`spiele.html` enthält zwei Spiele zur Ablenkung: Hieper flieg (Regeln in `js/flight.js`) und Wolkenpuzzle
+(`js/puzzle.js`), gezeichnet in `js/play.js`. `js/games.js` verbindet sie mit der App: Vier Runden am Tag
+bringen Punkte, und ein laufender Hieper wartet, bis das Spiel vorbei ist. Zigaretten und Aschenbecher kommen
+bewusst nicht vor, weil ihr Anblick Verlangen auslösen kann.
+
 ## Diabetes-Modus
 
 Im Profil einschaltbar. Vor jeder Sportrunde fragt die App nach dem Zuckerwert.

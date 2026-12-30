@@ -2,7 +2,8 @@
 // berechnet, damit Punkte und Zähler nie auseinanderlaufen können.
 
 export const DAY = 86400000;
-export const POINTS = { craving: 10, round: 5, boss: 50, day: 25, weighIn: 15 };
+export const POINTS = { craving: 10, round: 5, boss: 50, day: 25, weighIn: 15, game: 5 };
+export const GAMES_A_DAY = 4; // so viele Spielrunden am Tag bringen Punkte
 
 export const TRIGGERS = ['Kaffee', 'Stress', 'Langeweile', 'Nach dem Essen', 'Alkohol', 'Gesellschaft', 'Einfach so'];
 
@@ -82,13 +83,14 @@ export function normalize(raw) {
   s.cheered = String(s.cheered ?? '').slice(0, 40);
   const num = (x) => (Number.isFinite(x) ? x : 0);
   const events = raw.events
-    .filter((e) => e && Number.isFinite(e.t) && ['craving', 'smoke', 'weight', 'redeem', 'checkin', 'quest', 'chest', 'train', 'boss'].includes(e.type))
+    .filter((e) => e && Number.isFinite(e.t) && ['craving', 'smoke', 'weight', 'redeem', 'checkin', 'quest', 'chest', 'train', 'boss', 'game'].includes(e.type))
     .filter((e) => e.type !== 'weight' || Number.isFinite(e.kg))
     .map((e) => ({
       ...e,
       id: String(e.id ?? newId()),
       ...(e.type === 'craving' && { points: num(e.points), before: num(e.before), after: num(e.after), squats: num(e.squats) }),
       ...(e.type === 'train' && { points: Math.min(POINTS.round, Math.max(0, num(e.points))), rounds: num(e.rounds), squats: num(e.squats) }),
+      ...(e.type === 'game' && { points: Math.min(POINTS.game, Math.max(0, num(e.points))) }),
       ...(e.type === 'boss' && { points: Math.min(POINTS.boss, Math.max(0, num(e.points))), week: String(e.week) }),
       ...(e.type === 'redeem' && { cost: num(e.cost), title: String(e.title ?? '') }),
       ...(e.type === 'chest' && { points: Math.min(40, Math.max(0, num(e.points))) }),
@@ -142,7 +144,9 @@ export function paidWeighIns(state) {
 export function points(state, now) {
   const chests = new Map(of(state, 'chest').map((e) => [dayKey(e.t), e.points || 0])); // eine Truhe pro Tag
   const bosses = new Map(of(state, 'boss').map((e) => [e.week, e.points || 0])); // ein Sieg pro Woche
-  const earned = [...of(state, 'craving'), ...of(state, 'train')].reduce((s, e) => s + (e.points || 0), 0) + [...chests.values()].reduce((s, x) => s + x, 0)
+  const games = new Map(); // je Tag nur begrenzt viele
+  for (const e of of(state, 'game')) games.set(dayKey(e.t), Math.min(GAMES_A_DAY * POINTS.game, (games.get(dayKey(e.t)) ?? 0) + (e.points || 0)));
+  const earned = [...games.values()].reduce((s, x) => s + x, 0) + [...of(state, 'craving'), ...of(state, 'train')].reduce((s, e) => s + (e.points || 0), 0) + [...chests.values()].reduce((s, x) => s + x, 0)
     + [...bosses.values()].reduce((s, x) => s + x, 0) + cleanDays(state, now) * POINTS.day + paidWeighIns(state) * POINTS.weighIn;
   const spent = of(state, 'redeem').reduce((s, e) => s + e.cost, 0);
   return { earned, balance: Math.max(0, earned - spent) };

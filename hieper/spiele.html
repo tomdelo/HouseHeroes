@@ -11,10 +11,10 @@
 </head>
 <body>
 <main id="menu">
-  <header><h1>Zeit für ein Spiel</h1><p>Zwei Prototypen zum Ausprobieren.</p></header>
+  <header><h1 id="m-title">Zeit für ein Spiel</h1><p id="m-text"></p></header>
   <button class="pick sky" data-game="flight"><img src="img/happy.webp" alt=""><strong>Hieper flieg</strong><span>Tippen, steigen, ausweichen</span><b data-best="flight"></b></button>
   <button class="pick smoke" data-game="puzzle"><canvas id="deco" aria-hidden="true"></canvas><strong>Wolkenpuzzle</strong><span>Steine stapeln, Hieper wegpusten</span><b data-best="puzzle"></b></button>
-  <a class="leave" href="./">Zurück zur App</a>
+  <button class="leave link" data-act="home" id="m-home">Zurück zur App</button>
 </main>
 <main id="flight" hidden>
   <canvas id="air" tabindex="0" role="img" aria-label="Hieper fliegt über die Stadt. Tippen oder Leertaste zum Steigen."></canvas>

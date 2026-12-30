@@ -198,8 +198,9 @@ a{color:inherit}
 .starters{display:flex;flex-wrap:wrap;gap:8px}.starters button{padding:8px 14px;font-weight:500}
 .write{display:grid;grid-template-columns:1fr auto;gap:8px}.review{display:grid;gap:6px}.cheerup{font-weight:700}
 @media(max-height:680px){.hero .say{font-size:13px;line-height:1.2;max-width:140px;padding:7px 10px}.hero .den:has(.say.on) .pet{transform:translateX(-26px)}.pet{transition:transform .25s}#sheet .story{gap:5px;font-size:15px;line-height:1.33}.review{gap:2px;font-size:15px;line-height:1.35}#sheet .review p{margin-bottom:3px}}.review p{margin:0 0 8px}
+.ring .two:has(>:only-child){grid-template-columns:1fr}.ring .two .quiet{padding-inline:6px}
 .hero .book{position:absolute;z-index:2;left:0;bottom:0;display:flex;align-items:center;gap:7px;background:var(--dark);color:#fff;border-radius:99px;min-height:44px;padding:6px 14px 6px 11px;font-size:15px;font-weight:600}
-.book svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.book .dot{position:absolute;top:1px;right:3px;width:13px;height:13px;border-radius:50%;background:var(--act);border:2px solid var(--dark)}
+.hero .book.games{left:auto;right:0}.book svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.book .dot{position:absolute;top:1px;right:3px;width:13px;height:13px;border-radius:50%;background:var(--act);border:2px solid var(--dark)}
 .moods{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.moods label{display:grid;justify-items:center;gap:0;font-size:13px;font-weight:600;border-radius:14px;padding:2px 0 6px;cursor:pointer;position:relative}
 .moods input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.duo{display:grid;grid-template-columns:1fr 1fr}.moods img{transform:scale(1.25) translateY(-4%)}.moods img,.face{width:58px;height:58px;object-fit:contain;flex:none}.moods label:has(:checked){background:var(--act);color:var(--on-act)}.moods label:has(:focus-visible){outline:3px solid var(--won)}
 textarea{resize:none;height:min(26vh,210px);line-height:1.45}

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../js/puzzle.js';
 import * as F from '../js/flight.js';
+import * as G from '../js/games.js';
+import * as C from '../js/core.js';
 
 const dice = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 
@@ -57,4 +59,19 @@ test('Fliegen: ein Treffer kostet genau ein Herz, nach dreien ist Schluss', () =
 test('Fliegen: vor dem ersten Tippen passiert nichts', () => {
   const g = F.create(1, dice(9)); for (let i = 0; i < 600; i++) F.tick(g, 1 / 60);
   assert.deepEqual([g.x, g.hearts, g.over], [0, 3, false]);
+});
+
+test('Spielrunden bringen Punkte, aber nur vier am Tag und jede nur einmal', () => {
+  const s = C.newState(), now = new Date(2026, 11, 30, 15).getTime(); s.settings.quitAt = now;
+  const runs = Array.from({ length: 6 }, (_, i) => ({ id: `r${i}`, t: now - 1000 + i, game: 'flight' })), text = JSON.stringify(runs);
+  assert.equal(G.left(s.events, now, text), 0);
+  assert.equal(G.collect(s, text, now), 20); assert.equal(G.collect(s, text, now), 0);
+  assert.equal(C.points(s, now).earned, 20); assert.equal(G.left(s.events, now + 864e5), 4);
+  assert.equal(C.normalize(JSON.parse(JSON.stringify(s))).events.length, 4);
+  assert.equal(G.collect(s, 'kaputt', now), 0); assert.equal(G.collect(s, '[{"id":3},null]', now), 0);
+});
+test('Ein Hieper wartet auf das Spiel und geht danach weiter', () => {
+  const f = { step: 'ready', c: { id: 'squat' }, used: ['squat'], now: 4 };
+  assert.equal(G.unpack(G.pack(f, 1000), 2000, true).step, 'after'); assert.equal(G.unpack(G.pack(f, 1000), 2000, false).step, 'ready');
+  assert.equal(G.unpack(G.pack(f, 0), 3 * 36e5, true), null); assert.equal(G.unpack('x', 0, true), null);
 });

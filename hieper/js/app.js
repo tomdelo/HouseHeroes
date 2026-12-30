@@ -7,6 +7,7 @@ import * as T from './team.js';
 import * as K from './ki.js';
 import * as D from './diary.js';
 import * as Q from './quotes.js';
+import * as G from './games.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
 import { live } from './mascot.js';
@@ -195,7 +196,7 @@ function heute() {
   return `<div class="home"><header class="hero">
 <div class="top"><span>${s.name ? `Hallo ${esc(s.name)}` : 'Hallo'}</span><button class="purse" data-act="tab" data-v="belohnung" aria-label="${p.balance} Punkte, zu den Belohnungen">${nf(p.balance)} Punkte</button></div>
 <div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
-${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="den"><button class="stage pet" aria-label="Hieper. Antippen, streicheln oder ziehen.">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button><p class="say" role="status"></p><button class="book" data-act="open" data-v="diary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.500 3v18M12 8h4M12 12h4"/></svg>Tagebuch${unread() ? '<i class="dot" title="Neue Zusammenfassung"></i>' : ''}</button></div>
+${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="den"><button class="stage pet" aria-label="Hieper. Antippen, streicheln oder ziehen.">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button><p class="say" role="status"></p><button class="book" data-act="open" data-v="diary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.500 3v18M12 8h4M12 12h4"/></svg>Tagebuch${unread() ? '<i class="dot" title="Neue Zusammenfassung"></i>' : ''}</button><button class="book games" data-act="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h8a6 6 0 0 1 5.6 8.2c-.8 2.3-3.3 2.6-4.6.8L15.500 14h-7L7 16c-1.3 1.8-3.8 1.5-4.6-.8A6 6 0 0 1 8 7zM8.500 9v3M7 10.500h3M15.500 10.500h.01"/></svg>Spielen</button></div>
 <button class="big" data-act="fight">Ich hab Hieper!</button>
 <div class="links"><button class="link" data-act="smoke">Ich habe geraucht</button>${state.ai ? '<button class="link" data-act="open" data-v="coach">Mit dem Coach reden</button>' : ''}</div></header>
 <div class="tiles">
@@ -405,7 +406,7 @@ const PANELS = {
   team: () => (state.team ? `<h2>Euer Team</h2><p>Der Code für Mitspieler, höchstens vier Leute:</p><p class="code">${T.prettyCode(state.team.code)}</p><button class="big" data-act="share">Einladung schicken</button>
 <small>Gib ihn nur Leuten, die wirklich mitspielen sollen. Auf einem neuen Handy kommst du mit demselben Namen und dem Code zurück ins Team.</small><small>${PRIVACY}</small><button data-act="leave">Team verlassen</button>` : ''),
   prize: () => `<h2>Eure Belohnung</h2><form data-form="prize"><label for="p-text">Was gibt es, wenn ihr den Boss schafft?<small>Am besten etwas, das ihr zusammen macht.</small><input id="p-text" name="text" maxlength="60" autocomplete="off" value="${esc(state.team?.data?.prize ?? '')}"></label><div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
-  earn: () => `<h2>So sammelst du Punkte</h2><ul class="list">${[['Hieper besiegt', C.POINTS.craving], ['Jede Sportrunde dabei', C.POINTS.round], ['Ein rauchfreier Tag', C.POINTS.day], ['Einmal pro Woche wiegen', C.POINTS.weighIn], ['Truhe, einmal am Tag', '10 bis 40'], ['Angriff auf den Boss', C.POINTS.round], ['Boss besiegt', T.WIN_POINTS]].map(([n, x]) => `<li><span>${n}</span><b>+${x}</b></li>`).join('')}</ul><p>Eine Zigarette kostet dich keine Punkte.</p>`,
+  earn: () => `<h2>So sammelst du Punkte</h2><ul class="list">${[['Hieper besiegt', C.POINTS.craving], ['Jede Sportrunde dabei', C.POINTS.round], ['Ein rauchfreier Tag', C.POINTS.day], ['Eine Spielrunde, viermal am Tag', C.POINTS.game], ['Einmal pro Woche wiegen', C.POINTS.weighIn], ['Truhe, einmal am Tag', '10 bis 40'], ['Angriff auf den Boss', C.POINTS.round], ['Boss besiegt', T.WIN_POINTS]].map(([n, x]) => `<li><span>${n}</span><b>+${x}</b></li>`).join('')}</ul><p>Eine Zigarette kostet dich keine Punkte.</p>`,
   looks: () => `<h2>Deine Farben</h2><div class="looks">${Object.entries(C.LOOKS).map(([k, n]) => `<button data-look="${k}" data-act="look" data-v="${k}" aria-pressed="${k === state.settings.look}">${n}<span>${['field', 'act', 'won', 'smoked'].map((c) => `<i style="background:var(--${c})"></i>`).join('')}</span>${k === state.settings.look ? monster('happy') : ''}</button>`).join('')}</div>`,
   coach: (now) => (!state.ai ? coachStart() : `<div class="row"><h2>Dein Coach</h2><button class="link" data-act="open" data-v="kioff">Ausschalten</button></div>${segments('coach', [['chat', 'Chat'], ['week', 'Deine Woche']], 'coachtab')}${seg.coach === 'week' ? weekView(now) : chatView()}`),
   diary: (now) => diaryPanel(now),
@@ -546,9 +547,9 @@ function entryTitle(e) {
   return `Hieper ${e.won ? 'besiegt' : 'nicht besiegt'}, ${Number(e.before)} auf ${Number(e.after)}${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
 }
 
-const MENU = [['diary', 'Tagebuch', 'Schreiben und zusammenfassen lassen'], ['coach', 'Dein Coach', 'Chat und Wochenrückblick mit KI'], ['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', `Alle ${CHALLENGES.length} zum Zuschauen`], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
+const MENU = [['diary', 'Tagebuch', 'Schreiben und zusammenfassen lassen'], ['coach', 'Dein Coach', 'Chat und Wochenrückblick mit KI'], ['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', `Alle ${CHALLENGES.length} zum Zuschauen`], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'], ['games', 'Spiele', 'Zwei Spiele zur Ablenkung'],
   ['profile', 'Dein Profil', 'Name, Zigaretten, Rauchstopp'], ['health', 'Gesundheit', 'Gelenke, Diabetes, Gewicht'], ['data', 'Deine Daten', 'Sichern, laden, löschen']];
-const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-fit="menu">${MENU.filter(([k]) => !supporter() || ['moves', 'looks', 'health', 'data'].includes(k)).map(([k, n, text]) => `<button data-act="open" data-v="${k}"><span><b>${n}</b><small>${text}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div></div>`;
+const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-fit="menu">${MENU.filter(([k]) => (supporter() ? ['games', 'moves', 'looks', 'health', 'data'].includes(k) : k !== 'games')).map(([k, n, text]) => `<button data-act="open" data-v="${k}"><span><b>${n}</b><small>${text}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div></div>`;
 
 /* ---------- Der Kampf ---------- */
 
@@ -628,7 +629,7 @@ function drawFight() {
     low: () => `<h1>Erst der Zucker, dann der Hieper.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Jetzt kein Sport. Behandle den Wert so, wie du es mit deinem Diabetesteam besprochen hast, und miss danach nochmal.</p><p>Wirst du verwirrt oder benommen, hol sofort jemanden dazu. Notruf 112.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="sugar" data-v="ok">Neuer Wert ist in Ordnung</button><button class="quiet" data-act="calm">Ohne Sport weiter</button>`,
     high: () => `<h1>Jetzt lieber kein Sport.</h1>${f.auto ? `<p><b>${sugarText()}</b></p>` : ''}<p>Prüf den Wert und falls nötig die Ketone, so wie du es mit deinem Diabetesteam besprochen hast. Trägst du eine Pumpe, schau auch nach Pumpe und Katheter. Den Hieper schaffst du auch in Ruhe.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
     unknown: () => `<h1>Ohne Wert kein Sport.</h1><p>Fühlst du dich zittrig oder schwitzt du, miss am Finger nach. Bis dahin geht es ruhig weiter.</p><div class="stage">${monster('dizzy', 1)}</div><button class="big" data-act="calm">Ohne Sport weiter</button>`,
-    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${f.mild && c.id !== 'water' ? 'Der ist noch klein, da reicht Durchatmen. Am besten am offenen Fenster. ' : ''}${c.how}</p>${coach(c, monster('angry', hp(), true))}<button class="big" data-act="go">Start</button><button class="quiet" data-act="swap">Andere Übung</button>`,
+    ready: () => `<h1>${f.goal} ${c.unit === 'secs' ? 'Sekunden' : 'Mal'} ${c.name}</h1><p>${f.mild && c.id !== 'water' ? 'Der ist noch klein, da reicht Durchatmen. Am besten am offenen Fenster. ' : ''}${c.how}</p>${coach(c, monster('angry', hp(), true))}<button class="big" data-act="go">Start</button><div class="two"><button class="quiet" data-act="swap">Andere Übung</button>${f.train ? '' : '<button class="quiet" data-act="games">Lieber spielen</button>'}</div>`,
     go: () => `<h2>${c.name}</h2>${coach(c, monster('angry', hp(), true))}<div class="count" aria-live="off"><span id="n">${f.goal - f.done}</span><small id="n-sub">${c.unit === 'secs' ? 'Sekunden' : 'noch zu schaffen'}</small></div>
 ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederholung</button>${c.motion && !embedded ? `<button class="quiet" data-act="motion" ${f.motion ? 'disabled' : ''}>${f.motion ? 'Handy zählt mit' : 'Handy mitzählen lassen'}</button>` : ''}` : ''}
 <button class="quiet" data-act="finish">Übung fertig</button>`,
@@ -639,7 +640,7 @@ ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederhol
 ${left ? '<button class="big" data-act="again">Nochmal</button><button class="quiet" data-act="close">Fertig</button>' : '<button class="big" data-act="close">Fertig</button>'}`;
     },
     after: () => `<h1>Und jetzt? Wie stark ist er noch?</h1>${f.rounds && lines()?.done[f.c.area] ? `<p>${esc(lines().done[f.c.area])}</p>` : ''}<div class="stage">${monster('dizzy', hp())}</div>${scale('check')}${smoke}`,
-    more: () => `<h1>Er wackelt, ist aber noch da.</h1><p>Hieper gehen meist nach wenigen Minuten von allein. Du hältst schon ${Math.max(1, Math.round((Date.now() - f.startedAt) / 60000))} Min. durch.</p><div class="stage">${monster('dizzy', hp())}</div><button class="big" data-act="again">Noch eine Runde</button><button class="quiet" data-act="win">Reicht, ich hab ihn im Griff</button>${smoke}`,
+    more: () => `<h1>Er wackelt, ist aber noch da.</h1><p>Hieper gehen meist nach wenigen Minuten von allein. Du hältst schon ${Math.max(1, Math.round((Date.now() - f.startedAt) / 60000))} Min. durch.</p><div class="stage">${monster('dizzy', hp())}</div><button class="big" data-act="again">Noch eine Runde</button><button class="quiet" data-act="games">Kurz etwas spielen</button><button class="quiet" data-act="win">Reicht, ich hab ihn im Griff</button>${smoke}`,
     end: () => `<h1>Hieper besiegt.</h1><div class="stage">${monster('sleep', 0.45)}</div><p class="gain">+${f.gain} Punkte</p><p>Von Stärke ${f.before} auf ${f.now}. ${f.levelUp ? `Du bist jetzt Level ${f.levelUp.n}: ${f.levelUp.title}. ` : ''}${f.newBadges.length ? `Neues Abzeichen: ${f.newBadges.join(', ')}.` : lines()?.win[f.trigger || 'Einfach so'] ? esc(lines().win[f.trigger || 'Einfach so']) : Q.afterWin()}${state.team && f.rounds ? ' Euren Boss hat das auch getroffen.' : ''}</p><button class="big" data-act="close">Weiter</button>`,
   };
   $('fight').innerHTML = `<div class="ring">${top}${view[f.step]()}</div>`;
@@ -773,7 +774,7 @@ const act = {
   look(v) { state.settings.look = v; save(); buzz(20); render(); openPanel('looks'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
   seg(v) { seg[tab] = v; render(); },
   area(v) { seg.moves = v; pages.delete('moves'); openPanel('moves'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
-  open(v) { if (v === 'diary') { editing = null; shownDigest = 0; seg.diary = unread() && state.ai && state.digest.on ? 'story' : 'write'; } openPanel(v); },
+  open(v) { if (v === 'games') return act.games(); if (v === 'diary') { editing = null; shownDigest = 0; seg.diary = unread() && state.ai && state.digest.on ? 'story' : 'write'; } openPanel(v); },
   diarytab(v) { seg.diary = v; shownDigest = 0; openPanel('diary'); $('sheet').querySelector(`[data-act=diarytab][data-v=${v}]`).focus(); },
   editdiary(v) { editing = C.dayKey(state.diary.find((e) => e.id === v).t) === C.dayKey(Date.now()) ? null : v; seg.diary = 'write'; openPanel('diary'); },
   deldiary: (v) => confirmSheet('Eintrag löschen?', 'Er ist dann endgültig weg.', 'deldiaryyes', 'Löschen', v),
@@ -809,6 +810,12 @@ const act = {
   talked() { nextChallenge(); drawFight(); },
   demo: (id) => showDemo(id),
   swap() { nextChallenge(); drawFight(); },
+  // Die Spiele sind eine eigene Seite, ein laufender Hieper wartet solange
+  games() {
+    stopRound();
+    try { sessionStorage.setItem('hieper.from', '1'); if (fight) sessionStorage.setItem(G.FIGHT, G.pack(fight, Date.now())); else sessionStorage.removeItem(G.FIGHT); } catch { /* dann ohne Rückkehr */ }
+    location.href = G.PAGE;
+  },
   go, rep,
   finish: roundDone,
   async motion() {
@@ -910,7 +917,7 @@ const act = {
   reset: () => confirmSheet('Wirklich alles löschen?', 'Punkte, Verlauf und Belohnungen sind dann weg. Das lässt sich nicht rückgängig machen.', 'resetyes', 'Alles löschen'),
   resetyes() {
     if (state.team) T.ask('leave', { token: state.team.token }).catch((e) => console.warn('Team nicht verlassen', e));
-    localStorage.removeItem(DRAFT); localStorage.removeItem(SAID); said = []; state = C.newState(); chat = []; save(); $('sheet').close(); tab = 'heute'; joining = null; render();
+    localStorage.removeItem(DRAFT); localStorage.removeItem(SAID); localStorage.removeItem(G.RECORDS); said = []; state = C.newState(); chat = []; save(); $('sheet').close(); tab = 'heute'; joining = null; render();
   },
 };
 
@@ -1040,7 +1047,22 @@ if (invite) {
   history.replaceState(null, '', location.pathname + location.search);
   if (!state.settings.onboarded) joining = invite; else if (!state.team) { joining = invite; tab = 'team'; }
 }
+// Zurück von den Spielen: Punkte abholen, und ein wartender Hieper geht weiter
+function fromGames() {
+  const played = localStorage.getItem(G.PLAYED), waiting = sessionStorage.getItem(G.FIGHT);
+  localStorage.removeItem(G.PLAYED); sessionStorage.removeItem(G.FIGHT); sessionStorage.removeItem('hieper.from');
+  const plus = played && state.settings.onboarded ? G.collect(state, played, Date.now()) : 0;
+  if (plus) { save(); toast(`Gut gespielt, +${plus} Punkte.`); }
+  const f = waiting && G.unpack(waiting, Date.now(), !!played);
+  if (f) f.c = CHALLENGES.find((c) => c.id === f.c.id);
+  return f?.c ? f : null;
+}
+let back = null;
+try { back = fromGames(); } catch (e) { console.warn('Spielstand nicht gelesen', e); }
 render();
+if (back) { fight = back; drawFight(); $('fight').showModal(); }
+// Manche Browser holen die Seite beim Zurückgehen fertig aus dem Speicher. Dann neu anfangen, damit nichts fehlt.
+addEventListener('pageshow', (e) => { try { if (e.persisted && sessionStorage.getItem('hieper.from')) location.reload(); } catch { /* bleibt wie es ist */ } });
 if (invite && state.settings.onboarded && !state.team) teamForm('join');
 syncTeam();
 freshLines();

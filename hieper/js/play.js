@@ -1,7 +1,9 @@
-// Prototypen: zeichnet Hieper flieg und Wolkenpuzzle und nimmt die Eingaben an. Die Regeln stehen in flight.js und puzzle.js.
+// Zeichnet Hieper flieg und Wolkenpuzzle und nimmt die Eingaben an. Die Regeln stehen in flight.js und puzzle.js.
 import * as F from './flight.js';
 import * as P from './puzzle.js';
 import { gummi } from './press.js';
+import * as G from './games.js';
+import { POINTS } from './core.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -10,7 +12,7 @@ const nice = (n) => n.toLocaleString('de-DE');
 const mix = (a, b, t) => a + (b - a) * t;
 
 // Rekorde liegen getrennt vom Spielstand der App
-const STORE = 'hieper.games';
+const STORE = G.RECORDS;
 let best = {};
 try { best = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { /* dann ohne Rekorde */ }
 const record = (name) => ({ score: Number(best[name]?.score) || 0, level: Number(best[name]?.level) || 1 });
@@ -360,9 +362,27 @@ const puzzle = {
 /* ---------- Drumherum ---------- */
 const GAMES = { flight, puzzle };
 let game = null, paused = true, last = 0;
+// Kommt sie aus einem Hieper hierher, geht es danach dort weiter
+let waiting = false, came = false;
+try { waiting = !!sessionStorage.getItem(G.FIGHT); came = !!sessionStorage.getItem('hieper.from'); } catch { /* einfach so gespielt */ }
+const events = () => { try { return JSON.parse(localStorage.getItem('hieper.v1'))?.events ?? []; } catch { return []; } };
+const paid = () => G.left(events(), Date.now(), localStorage.getItem(G.PLAYED) ?? '');
+/** Merkt die Runde für die App vor. Liefert die Punkte dafür. */
+function book(name) {
+  try {
+    const plus = paid() > 0, old = JSON.parse(localStorage.getItem(G.PLAYED)) ?? [], t = Date.now();
+    localStorage.setItem(G.PLAYED, JSON.stringify([...old, { id: `g${t.toString(36)}${Math.random().toString(36).slice(2, 6)}`, t, game: name }].slice(-20)));
+    return plus ? POINTS.game : 0;
+  } catch { return 0; }
+}
+const home = () => (came && history.length > 1 ? history.back() : location.replace('./'));
 function show(id) { for (const m of ['menu', 'flight', 'puzzle']) $(m).hidden = m !== id; }
 function menu() {
   game = null; paused = true; $('card').close(); show('menu');
+  let n = 0; try { n = paid(); } catch { /* ohne Speicher */ }
+  $('m-title').textContent = waiting ? 'Komm, wir spielen ihn weg' : 'Zeit für ein Spiel';
+  $('m-text').textContent = n ? `Heute ${n === 1 ? 'bringt noch eine Runde' : `bringen noch ${n} Runden`} je ${POINTS.game} Punkte.` : 'Punkte gibt es morgen wieder, Rekorde immer.';
+  $('m-home').textContent = waiting ? 'Zurück zum Hieper' : 'Zurück zur App';
   for (const b of document.querySelectorAll('[data-best]')) { const r = record(b.dataset.best); b.textContent = r.score ? `Rekord ${nice(r.score)}` : ''; }
   deco();
 }
@@ -380,10 +400,10 @@ function play(level) { $('card').close(); game.start(level); paused = false; gam
 function pause() { if (!game || paused || game.g.over) return; paused = true; card('<img src="img/sleep.webp" alt=""><h2>Pause</h2><p>Atme einmal tief durch.</p><button class="big" data-act="resume">Weiter</button><button data-act="menu">Beenden</button>'); }
 function resume() { $('card').close(); paused = false; }
 function finish(which, score, level) {
-  const old = record(which.name).score, fresh = keep(which.name, score, level); paused = true; which.shown = null;
-  card(`<img src="img/${fresh ? 'love' : 'happy'}.webp" alt=""><h2>${fresh && old ? 'Neuer Rekord!' : 'Gut gespielt!'}</h2><div class="num">${nice(score)}</div>${fresh ? '' : `<p>Dein Rekord: ${nice(old)}</p>`}<p>Du warst bis Level ${level} dabei. Und an mich hast du kaum gedacht.</p><button class="big" data-act="play" data-v="${level}">Nochmal ab Level ${level}</button>${level > 1 ? '<button data-act="play" data-v="1">Bei Level 1 anfangen</button>' : ''}<button class="link" data-act="menu">Fertig</button>`);
+  const old = record(which.name).score, fresh = keep(which.name, score, level); const plus = score > 0 ? book(which.name) : 0; paused = true; which.shown = null;
+  card(`<img src="img/${fresh ? 'love' : 'happy'}.webp" alt=""><h2>${fresh && old ? 'Neuer Rekord!' : 'Gut gespielt!'}</h2><div class="num">${nice(score)}</div>${fresh ? '' : `<p>Dein Rekord: ${nice(old)}</p>`}<p>Du warst bis Level ${level} dabei.${plus ? ` Das bringt dir ${plus} Punkte.` : ''}</p>${waiting ? '<button class="big" data-act="home">Wie stark ist er noch?</button>' : ''}<button class="${waiting ? '' : 'big'}" data-act="play" data-v="${level}">Nochmal ab Level ${level}</button>${level > 1 ? '<button data-act="play" data-v="1">Bei Level 1 anfangen</button>' : ''}<button class="link" data-act="menu">${waiting ? 'Anderes Spiel' : 'Fertig'}</button>`);
 }
-const ACT = { pause, resume, menu, play: (v) => play(Number(v) || 1) };
+const ACT = { home, pause, resume, menu, play: (v) => play(Number(v) || 1) };
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-act]'), t = e.target.closest('[data-game]');
   if (a) ACT[a.dataset.act]?.(a.dataset.v); else if (t) open(t.dataset.game);

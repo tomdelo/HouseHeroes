@@ -1,4 +1,4 @@
-/* Prototypen der beiden Spiele. Farben und Schrift kommen aus app.css. */
+/* Die beiden Spiele. Farben und Schrift kommen aus app.css. */
 body{height:100dvh;overflow:hidden;background:linear-gradient(var(--field) 18%,var(--field2));color:var(--on-field);user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 main{overflow:hidden;max-width:560px;width:100%;margin:0 auto}
 main[hidden]{display:none!important}
