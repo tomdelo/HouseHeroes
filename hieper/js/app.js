@@ -6,6 +6,7 @@ import * as S from './streak.js';
 import * as T from './team.js';
 import * as K from './ki.js';
 import * as D from './diary.js';
+import * as Q from './quotes.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
 import { live } from './mascot.js';
@@ -104,14 +105,23 @@ function speak(text) {
   const p = document.querySelector('.say');
   if (!p) return;
   p.textContent = text; p.classList.add('on');
-  clearTimeout(hush); hush = setTimeout(() => p.classList.remove('on'), 2400);
+  clearTimeout(hush); hush = setTimeout(() => p.classList.remove('on'), Math.max(2400, 1500 + text.length * 60)); // Zeit zum Lesen
+}
+// Schon gezeigte Sprüche bleiben gemerkt, auch nach dem Schließen
+const SAID = 'hieper.said';
+let said = [];
+try { said = JSON.parse(localStorage.getItem(SAID)) ?? []; if (!Array.isArray(said)) said = []; } catch { /* dann eben von vorn */ }
+function quote() {
+  const text = Q.next(state, Date.now(), said, lines()?.pet);
+  try { localStorage.setItem(SAID, JSON.stringify(said)); } catch { /* Speicher voll */ }
+  return text;
 }
 function petHieper() {
   const svg = document.querySelector('#view .pet .monster, #view .welcome .monster');
   pet?.stop(); pet = null; // render() kann beim Tageswechsel zweimal laufen
   if (!svg) return;
-  pet = live(svg, { touch: !!svg.closest('.pet'), say: speak, buzz, shake: true, lines: lines()?.pet });
-  if (!hinted && document.querySelector('.say')) { hinted = true; setTimeout(() => { if (svg.isConnected && !$('sheet').open && !fight) speak('Stups mich mal an!'); }, 1500); }
+  pet = live(svg, { touch: !!svg.closest('.pet'), say: speak, buzz, shake: true, quote });
+  if (!hinted && document.querySelector('.say')) { hinted = true; setTimeout(() => { if (svg.isConnected && !$('sheet').open && !fight) speak(said.length ? quote() : 'Stups mich mal an!'); }, 1500); }
 }
 
 let shownLook = null;
@@ -543,7 +553,7 @@ const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-f
 /* ---------- Der Kampf ---------- */
 
 function openFight(train) {
-  fight = { train: train === true, step: 'start', trigger: '', place: state.settings.place, rounds: 0, squats: 0, used: [], log: [], startedAt: Date.now() };
+  fight = { train: train === true, step: 'start', cheer: Q.onCraving(), trigger: '', place: state.settings.place, rounds: 0, squats: 0, used: [], log: [], startedAt: Date.now() };
   if (fight.train) { fight.before = fight.now = 2; act.again(); } else drawFight();
   $('fight').showModal();
 }
@@ -611,7 +621,7 @@ function drawFight() {
   const smoke = '<button class="link" data-act="smoke" style="color:inherit">Ich habe doch geraucht</button>';
   const view = {
     talk: () => talkView(f),
-    start: () => `<h1>Wie stark ist er?</h1><div class="stage slim">${monster('angry', 1)}</div><div>Wo bist du?${chips('place', Object.entries(PLACES), f.place)}</div><div>Was war los? <small>(freiwillig)</small>${chips('trigger', C.TRIGGERS.map((t) => [t, t]), f.trigger)}</div>${scale('strength')}`,
+    start: () => `<p class="cheerup">${f.cheer}</p><h1>Wie stark ist er?</h1><div class="stage slim">${monster('angry', 1)}</div><div>Wo bist du?${chips('place', Object.entries(PLACES), f.place)}</div><div>Was war los? <small>(freiwillig)</small>${chips('trigger', C.TRIGGERS.map((t) => [t, t]), f.trigger)}</div>${scale('strength')}`,
     sugar: () => `<h1>Erst kurz auf den Sensor schauen.</h1><p>Zittern, Schwitzen und Unruhe können auch eine Unterzuckerung sein.</p><div class="stage">${monster('angry', 1)}</div>
 <button class="quiet" data-act="sugar" data-v="low">Unter ${state.settings.sugarLow}, oder der Pfeil zeigt nach unten</button><button class="big" data-act="sugar" data-v="ok">${state.settings.sugarLow} bis ${state.settings.sugarHigh} und stabil</button><button class="quiet" data-act="sugar" data-v="high">Über ${state.settings.sugarHigh}</button><button class="quiet" data-act="sugar" data-v="unknown">Kein Wert da</button>`,
     sugarok: () => `<h1>${sugarText()}</h1><p>Das passt für Sport. Fühlt es sich anders an, schau in deine Libre-App oder miss am Finger nach.</p><div class="stage">${monster('angry', hp())}</div><button class="big" data-act="sugar" data-v="ok">Passt, los</button><button class="quiet" data-act="sugar" data-v="low">Fühlt sich nicht gut an</button>`,
@@ -630,7 +640,7 @@ ${left ? '<button class="big" data-act="again">Nochmal</button><button class="qu
     },
     after: () => `<h1>Und jetzt? Wie stark ist er noch?</h1>${f.rounds && lines()?.done[f.c.area] ? `<p>${esc(lines().done[f.c.area])}</p>` : ''}<div class="stage">${monster('dizzy', hp())}</div>${scale('check')}${smoke}`,
     more: () => `<h1>Er wackelt, ist aber noch da.</h1><p>Hieper gehen meist nach wenigen Minuten von allein. Du hältst schon ${Math.max(1, Math.round((Date.now() - f.startedAt) / 60000))} Min. durch.</p><div class="stage">${monster('dizzy', hp())}</div><button class="big" data-act="again">Noch eine Runde</button><button class="quiet" data-act="win">Reicht, ich hab ihn im Griff</button>${smoke}`,
-    end: () => `<h1>Hieper besiegt.</h1><div class="stage">${monster('sleep', 0.45)}</div><p class="gain">+${f.gain} Punkte</p><p>Von Stärke ${f.before} auf ${f.now}. ${f.levelUp ? `Du bist jetzt Level ${f.levelUp.n}: ${f.levelUp.title}. ` : ''}${f.newBadges.length ? `Neues Abzeichen: ${f.newBadges.join(', ')}.` : lines()?.win[f.trigger || 'Einfach so'] ? esc(lines().win[f.trigger || 'Einfach so']) : 'Trink ein Glas Wasser.'}${state.team && f.rounds ? ' Euren Boss hat das auch getroffen.' : ''}</p><button class="big" data-act="close">Weiter</button>`,
+    end: () => `<h1>Hieper besiegt.</h1><div class="stage">${monster('sleep', 0.45)}</div><p class="gain">+${f.gain} Punkte</p><p>Von Stärke ${f.before} auf ${f.now}. ${f.levelUp ? `Du bist jetzt Level ${f.levelUp.n}: ${f.levelUp.title}. ` : ''}${f.newBadges.length ? `Neues Abzeichen: ${f.newBadges.join(', ')}.` : lines()?.win[f.trigger || 'Einfach so'] ? esc(lines().win[f.trigger || 'Einfach so']) : Q.afterWin()}${state.team && f.rounds ? ' Euren Boss hat das auch getroffen.' : ''}</p><button class="big" data-act="close">Weiter</button>`,
   };
   $('fight').innerHTML = `<div class="ring">${top}${view[f.step]()}</div>`;
   startCoach($('fight'));
@@ -900,7 +910,7 @@ const act = {
   reset: () => confirmSheet('Wirklich alles löschen?', 'Punkte, Verlauf und Belohnungen sind dann weg. Das lässt sich nicht rückgängig machen.', 'resetyes', 'Alles löschen'),
   resetyes() {
     if (state.team) T.ask('leave', { token: state.team.token }).catch((e) => console.warn('Team nicht verlassen', e));
-    localStorage.removeItem(DRAFT); state = C.newState(); chat = []; save(); $('sheet').close(); tab = 'heute'; joining = null; render();
+    localStorage.removeItem(DRAFT); localStorage.removeItem(SAID); said = []; state = C.newState(); chat = []; save(); $('sheet').close(); tab = 'heute'; joining = null; render();
   },
 };
 

@@ -81,7 +81,7 @@ section{display:grid;gap:12px}
 
 /* Der Hieper zum Anfassen */
 .stage:has(.live){touch-action:none;user-select:none;-webkit-user-select:none}.pet{cursor:grab}.pet:active{cursor:grabbing}
-.hero .say{position:absolute;z-index:2;left:auto;right:0;top:-2px;width:auto;max-width:min(42%,190px);margin:0;background:#fff;color:#2b1230;font-size:15px;line-height:1.25;font-weight:600;padding:9px 13px;border-radius:16px 16px 16px 3px;opacity:0;transform:scale(.6);transform-origin:0 100%;transition:opacity .15s,transform .3s cubic-bezier(.3,1.7,.6,1);pointer-events:none}
+.hero .say{position:absolute;z-index:2;left:auto;right:0;top:-2px;width:auto;max-width:min(46%,200px);margin:0;background:#fff;color:#2b1230;font-size:15px;line-height:1.25;font-weight:600;padding:9px 13px;border-radius:16px 16px 16px 3px;opacity:0;transform:scale(.6);transform-origin:0 100%;transition:opacity .15s,transform .3s cubic-bezier(.3,1.7,.6,1);pointer-events:none}
 .hero .say.on{opacity:1;transform:none}.hero .den{position:relative;flex:1 1 0;min-height:84px;display:flex}
 
 /* Eine Seite je Bereich */
@@ -196,7 +196,8 @@ a{color:inherit}
 @keyframes wait{from{opacity:.25}to{opacity:1}}@media(prefers-reduced-motion:reduce){.wait i{animation:none}}
 .chat .call{padding:10px 16px;border-radius:14px;background:var(--field);color:var(--on-field);font-weight:700}
 .starters{display:flex;flex-wrap:wrap;gap:8px}.starters button{padding:8px 14px;font-weight:500}
-.write{display:grid;grid-template-columns:1fr auto;gap:8px}.review{display:grid;gap:6px}@media(max-height:680px){#sheet .story{gap:5px;font-size:15px;line-height:1.33}.review{gap:2px;font-size:15px;line-height:1.35}#sheet .review p{margin-bottom:3px}}.review p{margin:0 0 8px}
+.write{display:grid;grid-template-columns:1fr auto;gap:8px}.review{display:grid;gap:6px}.cheerup{font-weight:700}
+@media(max-height:680px){.hero .say{font-size:13px;line-height:1.2;max-width:140px;padding:7px 10px}.hero .den:has(.say.on) .pet{transform:translateX(-26px)}.pet{transition:transform .25s}#sheet .story{gap:5px;font-size:15px;line-height:1.33}.review{gap:2px;font-size:15px;line-height:1.35}#sheet .review p{margin-bottom:3px}}.review p{margin:0 0 8px}
 .hero .book{position:absolute;z-index:2;left:0;bottom:0;display:flex;align-items:center;gap:7px;background:var(--dark);color:#fff;border-radius:99px;min-height:44px;padding:6px 14px 6px 11px;font-size:15px;font-weight:600}
 .book svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.book .dot{position:absolute;top:1px;right:3px;width:13px;height:13px;border-radius:50%;background:var(--act);border:2px solid var(--dark)}
 .moods{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.moods label{display:grid;justify-items:center;gap:0;font-size:13px;font-weight:600;border-radius:14px;padding:2px 0 6px;cursor:pointer;position:relative}

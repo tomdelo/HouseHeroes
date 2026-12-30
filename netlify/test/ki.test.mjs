@@ -62,7 +62,7 @@ test('Fehler von OpenAI werden verständlich weitergegeben', async () => {
 test('Sprüche und Rückblick haben immer alle Felder in passender Länge', async () => {
   const x = setup(() => { const s = x.sent[0].body.text.format.schema, fill = (y) => (y.type === 'object' ? Object.fromEntries(Object.entries(y.properties).map(([k, v]) => [k, fill(v)])) : y.type === 'array' ? Array(20).fill('Sehr langer Spruch ohne Ende und ohne Punkt und ohne Komma') : 'Lang. '.repeat(90)); return says(fill(s)); });
   const l = await x.run({ op: 'lines' });
-  assert.equal(l.pet.length, 8); assert.ok(l.pet.every((t) => t.length <= 48)); assert.ok(l.win.Stress.length <= 95 && l.done.rest.length <= 70);
+  assert.equal(l.pet.length, 12); assert.ok(l.pet.every((t) => t.length <= 66)); assert.ok(l.win.Stress.length <= 95 && l.done.rest.length <= 70);
   x.sent.length = 0;
   const w = await x.run({ op: 'week' }); assert.ok(['good', 'pattern', 'tip'].every((k) => w[k] && w[k].length <= 220));
   assert.equal(tidy('**Ja** – gut', 50), 'Ja, gut'); assert.ok(facts(null).includes('keine Angabe'));
