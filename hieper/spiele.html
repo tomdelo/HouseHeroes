@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hieper Spiele</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff6b57">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="spiele.css">
+</head>
+<body>
+<main id="menu">
+  <header><h1>Zeit für ein Spiel</h1><p>Zwei Prototypen zum Ausprobieren.</p></header>
+  <button class="pick sky" data-game="flight"><img src="img/happy.webp" alt=""><strong>Hieper flieg</strong><span>Tippen, steigen, ausweichen</span><b data-best="flight"></b></button>
+  <button class="pick smoke" data-game="puzzle"><canvas id="deco" aria-hidden="true"></canvas><strong>Wolkenpuzzle</strong><span>Steine stapeln, Hieper wegpusten</span><b data-best="puzzle"></b></button>
+  <a class="leave" href="./">Zurück zur App</a>
+</main>
+<main id="flight" hidden>
+  <canvas id="air" tabindex="0" role="img" aria-label="Hieper fliegt über die Stadt. Tippen oder Leertaste zum Steigen."></canvas>
+  <div class="over"><output id="f-score">0</output><div class="info"><span id="f-hearts"></span><span id="f-level"></span></div></div>
+  <button class="pause" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+</main>
+<main id="puzzle" hidden>
+  <header class="hud">
+    <div class="points"><small id="p-level"></small><output id="p-score">0</output><small id="p-best"></small></div>
+    <div class="foe"><img id="foe" src="img/angry.webp" alt="Hieper"></div>
+    <div class="side"><button class="pause" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><canvas id="next" aria-label="Nächstes Teil"></canvas></div>
+  </header>
+  <div class="goal"><i id="p-bar"></i><span id="p-left"></span></div>
+  <div class="field" id="field"><canvas id="board" tabindex="0" role="img" aria-label="Spielfeld. Pfeiltasten bewegen, Pfeil hoch dreht, Leertaste lässt fallen, P pustet."></canvas></div>
+  <div class="keys">
+    <button data-key="left" aria-label="Nach links"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button data-key="turn" aria-label="Drehen"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.5-5.4M19 3v5h-5"/></svg></button>
+    <button data-key="right" aria-label="Nach rechts"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button data-key="drop" aria-label="Fallen lassen"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+    <button data-key="blow" id="blow"><i></i><span>Pusten</span></button>
+  </div>
+</main>
+<div id="pop" aria-live="polite"></div>
+<dialog id="card"></dialog>
+<script type="module" src="js/play.js"></script>
+</body>
+</html>
