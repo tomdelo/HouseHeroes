@@ -79,5 +79,7 @@ test('Gespräch bei Stärke 5 kennt Stärke und Auslöser, aber keine fremden We
   const x = setup(says({ text: 'Was genau stresst dich?', need: 'power', action: 'none' }));
   assert.equal((await x.run({ op: 'talk', messages: [{ text: 'Was ist los?' }, { me: true, text: 'Stress' }], data: { now: 5, trigger: 'Stress' } })).need, 'power');
   assert.ok(x.sent[0].body.instructions.includes('Stärke 5 von 5, Auslöser Stress'));
+  assert.ok(x.sent[0].body.instructions.includes('endet mit dem Fragezeichen'));
+  await x.run({ op: 'talk', messages: [1, 2, 3].map((n) => ({ me: true, text: `Antwort ${n}` })) }); assert.ok(x.sent[1].body.instructions.includes('Frag nicht weiter'));
   assert.equal(facts({ now: 5, trigger: 'Böse' }).includes('Böse'), false);
 });
