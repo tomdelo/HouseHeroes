@@ -70,7 +70,7 @@ function fitBrush() {
  * touch: reagiert auf Finger, idle: macht von allein etwas, entrance: Auftritt nach dem Sieg,
  * say(text): zeigt eine Sprechblase, buzz(muster): vibriert, shake: Schütteln macht schwindelig.
  */
-export function live(el, { touch = true, idle = true, entrance = '', say = () => {}, buzz = () => {}, shake = false } = {}) {
+export function live(el, { touch = true, idle = true, entrance = '', say = () => {}, buzz = () => {}, shake = false, lines = null } = {}) {
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const stage = el.closest('.stage'), svg = el.querySelector('svg'), base = [...el.classList].find((c) => !['monster', 'sporty', 'live'].includes(c));
   const off = new AbortController(), on = (el, type, fn) => el.addEventListener(type, fn, { signal: off.signal, passive: true });
@@ -110,7 +110,7 @@ export function live(el, { touch = true, idle = true, entrance = '', say = () =>
   }
   function react(name) {
     const r = REACTIONS[name], ms = r.ms ?? 1700;
-    face(r.mood); busy = performance.now() + ms; say(any(r.say)); settle(ms); for (let i = 0; i < 5; i++) later(i * 130, () => push({ talk: i % 2 ? -5 : 5 }));
+    face(r.mood); busy = performance.now() + ms; say(any(name === 'cheek' && lines?.length ? lines : r.say)); settle(ms); for (let i = 0; i < 5; i++) later(i * 130, () => push({ talk: i % 2 ? -5 : 5 }));
     if (name === 'curl') { push({ gone: 5, q: 3 }); burst('spark', 100, 30, 9, 46); for (let i = 0; i < 5; i++) later(i * 90, () => fx('puff', 104, 24, { dx: 40 * (Math.random() - 0.5), dy: -50, ms: 1500 })); buzz([20, 30, 40]); }
     if (name === 'eye') { push({ x: 160, q: 3 }); buzz(35); }
     if (name === 'belly') { for (let i = 0; i < 7; i++) later(i * 110, () => push({ q: i % 2 ? 2.6 : -2.6, r: i % 2 ? 60 : -60 })); buzz([15, 40, 15, 40, 15, 40, 15]); }

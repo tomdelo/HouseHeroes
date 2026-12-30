@@ -4,6 +4,7 @@ import { MOVES, play } from './figure.js';
 import { trainer } from './person.js';
 import * as S from './streak.js';
 import * as T from './team.js';
+import * as K from './ki.js';
 import { connectHeart, connectScale, hasBluetooth, startMotion } from './devices.js';
 import { monster } from './monster.js';
 import { live } from './mascot.js';
@@ -27,11 +28,12 @@ let joining = null; // Code aus einer Einladung, '' = Mitspielen ohne Code, null
 let fight = null;
 let pulse = null, dropHeart = null, dropScale = null;
 let chartDay = null;
-const seg = { belohnung: 'wishes', verlauf: 'days', moves: 'legs' };
+const seg = { belohnung: 'wishes', verlauf: 'days', moves: 'legs', coach: 'chat' };
 let sugar = null; // letzter Wert vom Sensor, nur in der Android-App
 
+function checked(raw) { const s = C.normalize(raw); if (s) s.ai = K.restore(s.ai); return s; }
 function load() {
-  try { return C.normalize(JSON.parse(localStorage.getItem(KEY))) ?? C.newState(); } catch { return C.newState(); }
+  try { return checked(JSON.parse(localStorage.getItem(KEY))) ?? C.newState(); } catch { return C.newState(); }
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast('Speichern hat nicht geklappt. Ist der Speicher voll oder privates Surfen an?'); }
@@ -107,7 +109,7 @@ function petHieper() {
   const svg = document.querySelector('#view .pet .monster, #view .welcome .monster');
   pet?.stop(); pet = null; // render() kann beim Tageswechsel zweimal laufen
   if (!svg) return;
-  pet = live(svg, { touch: !!svg.closest('.pet'), say: speak, buzz, shake: true });
+  pet = live(svg, { touch: !!svg.closest('.pet'), say: speak, buzz, shake: true, lines: lines()?.pet });
   if (!hinted && document.querySelector('.say')) { hinted = true; setTimeout(() => { if (svg.isConnected && !$('sheet').open && !fight) speak('Stups mich mal an!'); }, 1500); }
 }
 
@@ -184,7 +186,7 @@ function heute() {
 <div class="clock"><b id="c-main"></b><span id="c-sub"></span></div>
 ${sugar && s.diabetes ? `<p class="sugar">Zucker: ${sugarText()}</p>` : ''}<div class="den"><button class="stage pet" aria-label="Hieper. Antippen, streicheln oder ziehen.">${monster(days >= 1 ? 'sleep' : 'angry', Math.max(0.5, 1 - days / 60))}</button><p class="say" role="status"></p></div>
 <button class="big" data-act="fight">Ich hab Hieper!</button>
-<button class="link" data-act="smoke">Ich habe geraucht</button></header>
+<div class="links"><button class="link" data-act="smoke">Ich habe geraucht</button>${state.ai ? '<button class="link" data-act="open" data-v="coach">Mit dem Coach reden</button>' : ''}</div></header>
 <div class="tiles">
 <button class="tile ${row.today ? '' : 'todo'}" data-act="open" data-v="series"><b>${row.n ? `${pl(row.n, 'Tag', 'Tage')} dabei` : 'Dranbleib-Serie'}</b><small>${row.today ? 'Heute zählt schon' : 'Heute noch offen'}</small><span class="dots" aria-hidden="true">${S.week(state, now).map((d) => `<i class="${d.status}"></i>`).join('')}</span></button>
 <button class="tile ${q.ready ? 'ready todo' : ''}" data-act="open" data-v="quests"><b>${q.ready ? 'Truhe öffnen' : 'Aufgaben'}</b><small>${q.chest ? 'Alles erledigt' : `${q.done} von ${q.list.length} erledigt`}</small>${chestSvg(!!q.chest)}</button>
@@ -247,6 +249,75 @@ const teamForm = (kind) => sheet(`<form data-form="team" data-id="${kind}"><h2>$
 <label for="t-name">Dein Name im Team<input id="t-name" name="name" maxlength="20" required autocomplete="off" value="${esc(state.settings.name.slice(0, 20))}"></label>${kind === 'join' ? codeField(joining) : ''}<small>${PRIVACY}</small>
 <div class="two">${cancel}<button class="go">${kind === 'join' ? 'Beitreten' : 'Gründen'}</button></div></form>`);
 
+/* ---------- Coach (KI) ---------- */
+
+const KI_INFO = 'Der Coach ist eine KI von OpenAI. Dorthin gehen nur deine Nachrichten und Spieldaten: Stärke, Auslöser, Tageszeit, Übungen, Serie und Level. Kein Name, kein Zucker, kein Gewicht, keine Zigaretten.';
+let chat = [], waiting = false, reviewing = false; // Das Gespräch lebt nur, solange die App offen ist
+const lines = () => (state.ai?.lines?.day === C.dayKey(Date.now()) ? state.ai.lines : null);
+let fetching = 0;
+// Einmal am Tag neue Sprüche holen. Klappt es nicht, bleiben die eingebauten.
+async function freshLines() {
+  if (!state.ai || supporter() || lines() || Date.now() - fetching < 30 * 60000) return;
+  fetching = Date.now();
+  const { ai } = state;
+  try {
+    const l = await K.ask('lines', ai.code, { data: K.collect(state, Date.now()) });
+    if (state.ai?.code !== ai.code) return;
+    state.ai.lines = { day: C.dayKey(Date.now()), ...l }; save();
+    if (tab === 'heute' && !fight && !$('sheet').open) petHieper();
+  } catch (e) { console.warn('Keine neuen Sprüche', e.message); }
+}
+const coachStart = () => `<h2>Dein Coach</h2><p>Schreib ihm, wenn es schwer wird. Dazu gibt es jeden Tag neue Sprüche und einmal pro Woche einen Rückblick.</p>
+<form data-form="ki"><label for="k-code">Zugangscode<input id="k-code" name="code" class="code" required maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+<label class="check" for="k-ok"><input id="k-ok" name="ok" type="checkbox" required><span>Einverstanden<br><small>${KI_INFO} OpenAI kann Texte eine Zeit lang aufbewahren, um Missbrauch zu prüfen.</small></span></label>
+<div class="two">${cancel}<button class="go">Einschalten</button></div></form>`;
+const ACTIONS = { fight: '<button class="go" data-act="chatfight">Ich hab Hieper!</button>', help: '<button data-act="open" data-v="help">Mit einem Menschen reden</button>',
+  crisis: '<a class="call" href="tel:08001110111">0800 1110111 anrufen</a>' };
+const chatView = () => `<div class="chat" id="chat" role="log" aria-label="Gespräch">${chat.length ? '' : '<p class="bot">Na, wie läuft es gerade?</p>'}${chat.map((m, i) => `<p class="${m.me ? 'me' : 'bot'}">${esc(m.text)}</p>${i === chat.length - 1 && ACTIONS[m.action] ? ACTIONS[m.action] : ''}`).join('')}${waiting ? '<p class="bot wait" aria-label="Coach schreibt"><i></i><i></i><i></i></p>' : ''}</div>
+${chat.length ? '' : `<div class="starters">${['Ich will jetzt rauchen', 'Mir ist langweilig', 'Der Tag war stressig'].map((t) => `<button data-act="chatsay" data-v="${t}">${t}</button>`).join('')}</div>`}
+<form class="write" data-form="chat"><input id="chat-in" name="text" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Schreib dem Coach" aria-label="Nachricht an den Coach"><button class="go" ${waiting ? 'disabled' : ''}>Senden</button></form>`;
+function weekView(now) {
+  const w = state.ai.week, few = K.recent(state, now).length < 3, old = !w || now - w.t > 7 * C.DAY;
+  if (old && !few && !reviewing) review();
+  if (reviewing) return '<p role="status">Ich schaue mir deine Woche an …</p>';
+  if (!w || (old && few)) return few ? '<p>Noch zu wenig los für einen Rückblick. Ab drei Hiepern in einer Woche schreibe ich dir einen.</p>' : '<p>Der Rückblick hat gerade nicht geklappt.</p><button data-act="review">Nochmal versuchen</button>';
+  return `<div class="review"><h3>Das lief gut</h3><p>${esc(w.good)}</p><h3>Wann er gern kommt</h3><p>${esc(w.pattern)}</p><h3>Tipp für die nächste Woche</h3><p>${esc(w.tip)}</p></div><small>Von der KI geschrieben am ${date(w.t)}. Den nächsten gibt es nach sieben Tagen.</small>`;
+}
+let reviewed = 0;
+async function review() {
+  if (Date.now() - reviewed < 60000) return;
+  reviewed = Date.now(); reviewing = true;
+  const { ai } = state;
+  try {
+    const w = await K.ask('week', ai.code, { data: K.collect(state, Date.now()) });
+    if (state.ai?.code === ai.code) { state.ai.week = { t: Date.now(), ...w }; save(); }
+  } catch (e) { toast(e.message); }
+  reviewing = false; redrawCoach();
+}
+function redrawCoach(focus) {
+  if (panel !== 'coach' || !$('sheet').open) return;
+  const draft = $('chat-in')?.value ?? '', had = document.activeElement?.id === 'chat-in';
+  openPanel('coach');
+  if (!$('chat-in')) return;
+  $('chat-in').value = draft; if (focus || had) $('chat-in').focus();
+}
+async function talk(text) {
+  text = text.trim();
+  if (!text || waiting) return;
+  const ai = state.ai, own = K.guard(text, state.settings.diabetes);
+  // Was die App selbst beantwortet, geht auch später nicht mit
+  chat.push({ me: true, text, local: !!own });
+  if (own) { chat.push({ ...own, local: true }); return redrawCoach(true); }
+  waiting = true; redrawCoach(true);
+  let answer;
+  try { answer = await K.ask('chat', ai.code, { data: K.collect(state, Date.now()), messages: chat.filter((m) => !m.local).slice(-10).map(({ me, text: t }) => ({ me: !!me, text: t })) }); }
+  catch (e) { answer = { text: e.message, action: 'fight', local: true }; }
+  waiting = false;
+  if (state.ai?.code !== ai.code) return;
+  chat.push(answer); chat = chat.slice(-30);
+  redrawCoach();
+}
+
 /* ---------- Details zu den Kacheln und zum Menü ---------- */
 
 let panel = null; // offenes Detailblatt, wird bei Änderungen neu gezeichnet
@@ -274,6 +345,8 @@ const PANELS = {
   prize: () => `<h2>Eure Belohnung</h2><form data-form="prize"><label for="p-text">Was gibt es, wenn ihr den Boss schafft?<small>Am besten etwas, das ihr zusammen macht.</small><input id="p-text" name="text" maxlength="60" autocomplete="off" value="${esc(state.team?.data?.prize ?? '')}"></label><div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
   earn: () => `<h2>So sammelst du Punkte</h2><ul class="list">${[['Hieper besiegt', C.POINTS.craving], ['Jede Sportrunde dabei', C.POINTS.round], ['Ein rauchfreier Tag', C.POINTS.day], ['Einmal pro Woche wiegen', C.POINTS.weighIn], ['Truhe, einmal am Tag', '10 bis 40'], ['Angriff auf den Boss', C.POINTS.round], ['Boss besiegt', T.WIN_POINTS]].map(([n, x]) => `<li><span>${n}</span><b>+${x}</b></li>`).join('')}</ul><p>Eine Zigarette kostet dich keine Punkte.</p>`,
   looks: () => `<h2>Deine Farben</h2><div class="looks">${Object.entries(C.LOOKS).map(([k, n]) => `<button data-look="${k}" data-act="look" data-v="${k}" aria-pressed="${k === state.settings.look}">${n}<span>${['field', 'act', 'won', 'smoked'].map((c) => `<i style="background:var(--${c})"></i>`).join('')}</span>${k === state.settings.look ? monster('happy') : ''}</button>`).join('')}</div>`,
+  coach: (now) => (!state.ai ? coachStart() : `<div class="row"><h2>Dein Coach</h2><button class="link" data-act="open" data-v="kioff">Ausschalten</button></div>${segments('coach', [['chat', 'Chat'], ['week', 'Deine Woche']], 'coachtab')}${seg.coach === 'week' ? weekView(now) : chatView()}`),
+  kioff: () => `<h2>Coach ausschalten?</h2><p>Chat und Rückblick werden gelöscht, es geht nichts mehr an OpenAI. Mit dem Code kannst du ihn jederzeit wieder einschalten.</p><small>${KI_INFO}</small><button data-act="kioff">Coach ausschalten</button>`,
   help: () => `<h2>Hilfe von Menschen</h2><p>Kostenlose Telefonberatung zum Rauchstopp:</p><a class="big call" href="tel:08008313131">0800 8 31 31 31</a><small>Mo bis Do 10 bis 22 Uhr, Fr bis So 10 bis 18 Uhr (BIÖG, Deutschland)</small>
 <p>Bei starker Abhängigkeit helfen Nikotinpflaster, Kaugummi oder Medikamente gegen den Entzug. Frag in der Apotheke oder Arztpraxis, was zu dir passt. Das ist kein Schummeln.</p>`,
   moves: () => `<h2>So gehen die Übungen</h2>${segments('moves', Object.entries(AREAS), 'area')}<div class="moves" data-fit="moves">${CHALLENGES.filter((c) => c.area === seg.moves).map((c) => `<button data-act="demo" data-v="${c.id}">${c.name}</button>`).join('')}</div>`,
@@ -287,12 +360,13 @@ ${ble ? '' : `<small>${embedded ? 'In dieser Vorschau ist Bluetooth gesperrt.' :
   profile: () => `<h2>Dein Profil</h2><form data-form="profile"><input type="hidden" name="part" value="basic">${nameField(state.settings)}${cigFields(state.settings)}${quitField(state.settings)}<div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
   health: () => `<h2>Gesundheit</h2><form data-form="profile"><input type="hidden" name="part" value="health">${healthFields(state.settings)}
 ${supporter() ? '' : `<label class="check" for="f-hide"><input id="f-hide" name="hideWeight" type="checkbox" ${state.settings.hideWeight ? 'checked' : ''}><span>Gewicht nie anzeigen<br><small>Die Waage zählt trotzdem fürs Spiel.</small></span></label>`}<div class="two">${cancel}<button class="go">Speichern</button></div></form>`,
-  data: () => `<h2>Deine Daten</h2><p class="soft">Alles liegt nur auf diesem Gerät. ${state.team ? 'Ausnahme: Dein Team bekommt deinen Namen und deine Treffer. ' : ''}Beim Handywechsel nimmst du die Sicherung mit.</p>
+  data: () => `<h2>Deine Daten</h2><p class="soft">Alles liegt nur auf diesem Gerät. ${state.team ? 'Ausnahme: Dein Team bekommt deinen Namen und deine Treffer. ' : ''}${state.ai ? 'Der Coach schickt deine Nachrichten und Spieldaten an OpenAI. ' : ''}Beim Handywechsel nimmst du die Sicherung mit.</p>
 <div class="stack">${embedded ? '' : '<button data-act="export">Sicherung speichern</button>'}<button data-act="import">Sicherung laden</button><button data-act="reset">Alles löschen</button></div><input id="file" type="file" accept="application/json,.json" hidden>`,
 };
 function openPanel(name) {
-  sheet(`<div class="panel" tabindex="-1" autofocus>${PANELS[name](Date.now())}${['profile', 'health', 'prize'].includes(name) ? '' : done}</div>`);
+  sheet(`<div class="panel" tabindex="-1" autofocus>${PANELS[name](Date.now())}${['profile', 'health', 'prize'].includes(name) || (name === 'coach' && !state.ai) ? '' : done}</div>`);
   panel = name;
+  if ($('chat')) $('chat').scrollTop = $('chat').scrollHeight;
 }
 const refreshPanel = () => { if (panel && $('sheet').open) openPanel(panel); };
 
@@ -407,7 +481,7 @@ function entryTitle(e) {
   return `Hieper ${e.won ? 'besiegt' : 'nicht besiegt'}, ${Number(e.before)} auf ${Number(e.after)}${e.trigger ? `, ${esc(e.trigger)}` : ''}`;
 }
 
-const MENU = [['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', `Alle ${CHALLENGES.length} zum Zuschauen`], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
+const MENU = [['coach', 'Dein Coach', 'Chat und Wochenrückblick mit KI'], ['help', 'Hilfe von Menschen', 'Kostenlos am Telefon'], ['moves', 'Übungen ansehen', `Alle ${CHALLENGES.length} zum Zuschauen`], ['looks', 'Farben', 'Fünf Farbwelten zur Wahl'], ['devices', 'Geräte', 'Waage, Puls und Sensor'],
   ['profile', 'Dein Profil', 'Name, Zigaretten, Rauchstopp'], ['health', 'Gesundheit', 'Gelenke, Diabetes, Gewicht'], ['data', 'Deine Daten', 'Sichern, laden, löschen']];
 const mehr = () => `<div class="page"><h1>Mehr</h1><div class="list menu" data-fit="menu">${MENU.filter(([k]) => !supporter() || ['moves', 'looks', 'health', 'data'].includes(k)).map(([k, n, text]) => `<button data-act="open" data-v="${k}"><span><b>${n}</b><small>${text}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div></div>`;
 
@@ -458,9 +532,9 @@ ${c.unit === 'reps' ? `<button class="big tap" data-act="rep">Tipp pro Wiederhol
 <p>${!f.landed ? 'Ein Treffer zählt ab der Hälfte der Übung.' : left ? `Heute zählen noch ${left} von ${T.DAILY} Treffern.` : 'Das waren alle Treffer für heute. Pausen machen dich auch stärker.'}</p>
 ${left ? '<button class="big" data-act="again">Nochmal</button><button class="quiet" data-act="close">Fertig</button>' : '<button class="big" data-act="close">Fertig</button>'}`;
     },
-    after: () => `<h1>Und jetzt? Wie stark ist er noch?</h1><div class="stage">${monster('dizzy', hp())}</div>${scale('check')}${smoke}`,
+    after: () => `<h1>Und jetzt? Wie stark ist er noch?</h1>${f.rounds && lines()?.done[f.c.area] ? `<p>${esc(lines().done[f.c.area])}</p>` : ''}<div class="stage">${monster('dizzy', hp())}</div>${scale('check')}${smoke}`,
     more: () => `<h1>Er wackelt, ist aber noch da.</h1><p>Hieper gehen meist nach wenigen Minuten von allein. Du hältst schon ${Math.max(1, Math.round((Date.now() - f.startedAt) / 60000))} Min. durch.</p><div class="stage">${monster('dizzy', hp())}</div><button class="big" data-act="again">Noch eine Runde</button><button class="quiet" data-act="win">Reicht, ich hab ihn im Griff</button>${smoke}`,
-    end: () => `<h1>Hieper besiegt.</h1><div class="stage">${monster('sleep', 0.45)}</div><p class="gain">+${f.gain} Punkte</p><p>Von Stärke ${f.before} auf ${f.now}. ${f.levelUp ? `Du bist jetzt Level ${f.levelUp.n}: ${f.levelUp.title}. ` : ''}${f.newBadges.length ? `Neues Abzeichen: ${f.newBadges.join(', ')}.` : 'Trink ein Glas Wasser.'}${state.team && f.rounds ? ' Euren Boss hat das auch getroffen.' : ''}</p><button class="big" data-act="close">Weiter</button>`,
+    end: () => `<h1>Hieper besiegt.</h1><div class="stage">${monster('sleep', 0.45)}</div><p class="gain">+${f.gain} Punkte</p><p>Von Stärke ${f.before} auf ${f.now}. ${f.levelUp ? `Du bist jetzt Level ${f.levelUp.n}: ${f.levelUp.title}. ` : ''}${f.newBadges.length ? `Neues Abzeichen: ${f.newBadges.join(', ')}.` : lines()?.win[f.trigger || 'Einfach so'] ? esc(lines().win[f.trigger || 'Einfach so']) : 'Trink ein Glas Wasser.'}${state.team && f.rounds ? ' Euren Boss hat das auch getroffen.' : ''}</p><button class="big" data-act="close">Weiter</button>`,
   };
   $('fight').innerHTML = `<div class="ring">${top}${view[f.step]()}</div>`;
   startCoach($('fight'));
@@ -594,6 +668,11 @@ const act = {
   seg(v) { seg[tab] = v; render(); },
   area(v) { seg.moves = v; pages.delete('moves'); openPanel('moves'); $('sheet').querySelector(`[data-v=${v}]`).focus(); },
   open: openPanel,
+  coachtab(v) { seg.coach = v; openPanel('coach'); $('sheet').querySelector(`[data-act=coachtab][data-v=${v}]`).focus(); },
+  chatsay: (v) => talk(v),
+  chatfight() { $('sheet').close(); openFight(); },
+  review() { reviewed = 0; review(); redrawCoach(); },
+  kioff() { state.ai = null; chat = []; waiting = false; seg.coach = 'chat'; fetching = reviewed = 0; save(); $('sheet').close(); render(); toast('Der Coach ist aus.'); },
   page(v, b) { const box = b.closest('#sheet') ?? $('view'), key = box.querySelector('[data-fit]').dataset.fit; pages.set(key, (pages.get(key) ?? 0) + Number(v)); fit(box); },
   step(v, b) {
     const f = b.closest('form'), fields = f.querySelectorAll('fieldset')[f.dataset.step - 1];
@@ -708,7 +787,7 @@ const act = {
   reset: () => confirmSheet('Wirklich alles löschen?', 'Punkte, Verlauf und Belohnungen sind dann weg. Das lässt sich nicht rückgängig machen.', 'resetyes', 'Alles löschen'),
   resetyes() {
     if (state.team) T.ask('leave', { token: state.team.token }).catch((e) => console.warn('Team nicht verlassen', e));
-    state = C.newState(); save(); $('sheet').close(); tab = 'heute'; joining = null; render();
+    state = C.newState(); chat = []; save(); $('sheet').close(); tab = 'heute'; joining = null; render();
   },
 };
 
@@ -752,6 +831,14 @@ const forms = {
       if (form.dataset.id === 'create') openPanel('team'); else toast('Du bist im Team.');
     });
   },
+  ki(d, form) {
+    busy(form, async () => {
+      const code = K.prettyCode(d.code);
+      await K.ask('check', code);
+      state.ai = { code, lines: null, week: null }; save(); chat = []; render(); openPanel('coach'); freshLines();
+    });
+  },
+  chat(d, form) { form.reset(); talk(d.text); },
   prize(d, form) { busy(form, async () => { takeTeam(await T.ask('prize', { token: state.team.token, text: d.text })); $('sheet').close(); render(); }); },
   smoke(d) {
     if (fight?.before) { if (!['end'].includes(fight.step)) record(false); }
@@ -791,7 +878,7 @@ addEventListener('submit', (e) => {
 addEventListener('change', async (e) => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
   let next = null;
-  try { next = C.normalize(JSON.parse(await e.target.files[0].text())); } catch { /* unten gemeldet */ }
+  try { next = checked(JSON.parse(await e.target.files[0].text())); } catch { /* unten gemeldet */ }
   e.target.value = '';
   if (!next) return toast('Das ist keine gültige Hieper-Sicherung.');
   act.importyes = () => { state = next; save(); $('sheet').close(); render(); toast('Sicherung geladen.'); };
@@ -804,7 +891,7 @@ let resized;
 addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { fit($('view')); if ($('sheet').open) fit($('sheet')); }, 80); });
 document.fonts?.ready.then(() => fit($('view')));
 addEventListener('storage', (e) => { if (e.key === KEY && !fight) { state = load(); render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !fight && !$('sheet').open && tab === 'heute') render(); if (!document.hidden) syncTeam(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !fight && !$('sheet').open && tab === 'heute') render(); if (!document.hidden) { syncTeam(); freshLines(); } });
 
 // Einladung geöffnet: Neue starten als Mitspieler, alle anderen landen beim Beitreten
 const invite = T.codeFrom(location.hash);
@@ -815,6 +902,7 @@ if (invite) {
 render();
 if (invite && state.settings.onboarded && !state.team) teamForm('join');
 syncTeam();
+freshLines();
 setInterval(() => { if (tab === 'team' && !document.hidden && !fight) syncTeam(); }, 30000);
 setInterval(tick, 10000);
 if (native) {

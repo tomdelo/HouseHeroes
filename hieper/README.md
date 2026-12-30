@@ -43,6 +43,12 @@ Die Web-App liegt auf Netlify (Aufbau in `../netlify.toml`) und spricht mit der 
 Adresse. Die Android-App bekommt die Adresse beim Bauen aus `android/local.properties`:
 `hieper.site=https://...`. Diese Datei gehört nicht ins Repository.
 
+Coach, tägliche Sprüche und Wochenrückblick kommen von OpenAI, immer über `/api/ki` auf der eigenen
+Seite (`../netlify/lib/ki.mjs`). Bei Netlify stehen dafür `HIEPER_OPENAI_KEY` (Schlüssel) und
+`HIEPER_KI_CODE` (Zugangscode, mindestens acht Buchstaben oder Ziffern), freiwillig `HIEPER_OPENAI_MODEL`.
+Beides nie ins Repository schreiben. Mit gehen nur eigene Nachrichten und Spieldaten, Zucker und
+Notlagen beantwortet die App selbst. Mehr als 150 Anfragen am Tag lässt der Server nicht zu.
+
 ## Diabetes-Modus
 
 Im Profil einschaltbar. Vor jeder Sportrunde fragt die App nach dem Zuckerwert.
